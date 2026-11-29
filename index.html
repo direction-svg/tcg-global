@@ -8521,6 +8521,8 @@ const Fake = (function(){
       '<section>'+hmTiles()+'</section>'+
     '</div>';
     hmHero(); hmTodo(); hmMovers(); hmGems(); hmAgenda(); hmLoad();
+    /* le cache local arrive avant les données fraîches (Naruto / anciennes, scellés) : on rafraîchit le total quand il change */
+    var lastT=null,ticks=0; clearInterval(HM.iv); HM.iv=setInterval(function(){ ticks++; if(!document.getElementById('hmHero')||ticks>30){ clearInterval(HM.iv); return; } var t=b4CollTotals(); if(t.ok&&Math.round(t.total)!==lastT){ lastT=Math.round(t.total); hmHero(); } },1000);
   }
   function b4accToggle(id,forceOpen){
     var body=document.getElementById('b4body-'+id); var sec=document.querySelector('.b4acc[data-accid="'+id+'"]');
