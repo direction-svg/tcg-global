@@ -8414,11 +8414,11 @@ const Fake = (function(){
     var sp=hmSpark(snaps);
     var delta='';
     if(snaps.length>1){
-      var first=+snaps[0].total_eur, lastS=+snaps[snaps.length-1].total_eur;
-      if(sp.reca){ var i=snaps.indexOf(sp.reca); var base=+snaps[i].total_eur; var dv=lastS-base;
-        delta='<span class="'+(dv>=0?'hm-up':'hm-dn')+'" style="font-weight:800">'+hmSigned(dv)+' ('+(dv>=0?'+':'')+hmPct(lastS,base).toFixed(1).replace('.',',')+' %)</span> <span style="color:var(--muted)">depuis le recalibrage des cotes du '+hmFmtDay(sp.reca.day)+'</span>';
-      } else { var dv2=lastS-first;
-        delta='<span class="'+(dv2>=0?'hm-up':'hm-dn')+'" style="font-weight:800">'+hmSigned(dv2)+' ('+(dv2>=0?'+':'')+hmPct(lastS,first).toFixed(1).replace('.',',')+' %)</span> <span style="color:var(--muted)">sur '+(HM.range>=365?'1 an':HM.range+' jours')+'</span>'; }
+      /* variation « marché » : somme des variations journalières HORS sauts > 8 % (recalibrages de cotes / changement de méthode) */
+      var dv=0,base=+snaps[0].total_eur,jumps=0;
+      for(var i=1;i<snaps.length;i++){ var a0=+snaps[i-1].total_eur,a1=+snaps[i].total_eur; if(a0&&Math.abs(a1-a0)/a0>0.08){ jumps++; continue; } dv+=a1-a0; }
+      var lastS=+snaps[snaps.length-1].total_eur, pc=(lastS-dv)?dv/(lastS-dv)*100:0;
+      delta='<span class="'+(dv>=0?'hm-up':'hm-dn')+'" style="font-weight:800">'+hmSigned(dv)+' ('+(dv>=0?'+':'')+pc.toFixed(1).replace('.',',')+' %)</span> <span style="color:var(--muted)">sur '+(HM.range>=365?'1 an':HM.range+' jours')+(jumps?' · hors recalibrage'+(jumps>1?'s':'')+' des cotes':'')+'</span>';
     }
     var seg='';
     if(t.ok){
