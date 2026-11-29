@@ -4708,7 +4708,7 @@ async function homeBriefing(){
   }catch(e){ box.innerHTML='<div class="txt" style="color:var(--muted);font-size:13px">Erreur, réessaie.</div><button class="hbriefbtn" onclick="homeBriefing()">Réessayer</button>'; }
 }
 document.getElementById('modeSeg').addEventListener('click',e=>{const b=e.target.closest('button'); if(b) setMode(b.dataset.m);});
-const APP_VERSION='b186';
+const APP_VERSION='b187';
 { const nv=document.getElementById('navVersion'); if(nv) nv.textContent=APP_VERSION; }
 /* b165 : région (#mktSeg) déplacée dans le tiroir, boutons câblés en onclick inline (setMarket) — plus de délégation ici */
 const CATARRS=["catColors","catCats","catRarities","catTreats","catProvs","catEvents","catTiers","catRegions","catFinish","catSets"];
@@ -8479,12 +8479,14 @@ const Fake = (function(){
     var pts=v.map(function(x,i){ return [i*W/(v.length-1), H-(x-mn)/(mx-mn)*H]; });
     var d='M'+pts.map(function(p){return p[0].toFixed(1)+','+p[1].toFixed(1);}).join(' L');
     var marks=''; var reca=null;
-    for(var i=1;i<v.length;i++){ if(Math.abs(v[i]-v[i-1])/v[i-1]>0.08){ marks+='<line x1="'+pts[i][0].toFixed(1)+'" y1="0" x2="'+pts[i][0].toFixed(1)+'" y2="'+H+'" stroke="var(--muted)" stroke-dasharray="3 4" stroke-width="1"></line>'; reca=rows[i]; } }
+    var isRe=rows[0]&&rows[0].added_eur!==undefined;
+    if(isRe){ for(var j=1;j<v.length;j++){ var a=+rows[j].added_eur||0; if(a>0 && a>=v[j]*0.005){ marks+='<circle cx="'+pts[j][0].toFixed(1)+'" cy="'+pts[j][1].toFixed(1)+'" r="3" fill="#6E8BFF" stroke="var(--panel)" stroke-width="1.5"><title>'+hmFmtDay(rows[j].day)+' : +'+Math.round(a)+' € d\'achats ajoutés</title></circle>'; } } }
+    for(var i=1;i<v.length&&!isRe;i++){ if(Math.abs(v[i]-v[i-1])/v[i-1]>0.08){ marks+='<line x1="'+pts[i][0].toFixed(1)+'" y1="0" x2="'+pts[i][0].toFixed(1)+'" y2="'+H+'" stroke="var(--muted)" stroke-dasharray="3 4" stroke-width="1"></line>'; reca=rows[i]; } }
     var last=pts[pts.length-1];
     return {svg:'<svg viewBox="0 -4 '+W+' '+(H+8)+'" preserveAspectRatio="none" style="display:block;width:100%;height:'+H+'px;margin-top:14px" role="img" aria-label="Évolution de la valeur">'+
       '<defs><linearGradient id="hmg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--accent)" stop-opacity=".30"></stop><stop offset="1" stop-color="var(--accent)" stop-opacity="0"></stop></linearGradient></defs>'+
-      '<path d="'+d+' L'+W+','+H+' L0,'+H+' Z" fill="url(#hmg)"></path>'+marks+
-      '<path d="'+d+'" fill="none" stroke="var(--accent)" stroke-width="2.4" stroke-linejoin="round" vector-effect="non-scaling-stroke"></path>'+
+      '<path d="'+d+' L'+W+','+H+' L0,'+H+' Z" fill="url(#hmg)"></path>'+(isRe?'':marks)+
+      '<path d="'+d+'" fill="none" stroke="var(--accent)" stroke-width="2.4" stroke-linejoin="round" vector-effect="non-scaling-stroke"></path>'+(isRe?marks:'')+
       '<circle cx="'+last[0].toFixed(1)+'" cy="'+last[1].toFixed(1)+'" r="4" fill="var(--accent)"></circle></svg>', reca:reca};
   }
   function hmFmtDay(s){ try{ return new Date(s+'T12:00:00').toLocaleDateString('fr-FR',{day:'numeric',month:'short'}); }catch(e){ return s; } }
@@ -8495,7 +8497,13 @@ const Fake = (function(){
     var snaps=(HM.snaps||[]).slice(-HM.range);
     var sp=hmSpark(snaps);
     var delta='';
-    if(snaps.length>1){
+    if(snaps.length>1 && HM.recalc){
+      /* b187 : courbe recalculée (méthode actuelle) — variation = effet marché seul ; les achats ajoutés sont comptés à part */
+      var mk=0, ad=0; for(var k=1;k<snaps.length;k++){ mk+=(+snaps[k].market_eur||0); ad+=(+snaps[k].added_eur||0); }
+      var base0=+snaps[0].total_eur||0, pcm=base0?mk/base0*100:0;
+      delta='<span class="'+(mk>=0?'hm-up':'hm-dn')+'" style="font-weight:800">'+hmSigned(mk)+' ('+(mk>=0?'+':'')+pcm.toFixed(1).replace('.',',')+' %)</span> <span style="color:var(--muted)">effet marché sur '+(HM.range>=365?'1 an':HM.range+' jours')+'</span>'+
+        (ad>0?'<div style="color:var(--muted);font-size:12px;margin-top:2px">+ '+eur0(ad)+' d\'achats ajoutés sur la période</div>':'');
+    } else if(snaps.length>1){
       /* variation « marché » : somme des variations journalières HORS sauts > 8 % (recalibrages de cotes / changement de méthode) */
       var dv=0,base=+snaps[0].total_eur,jumps=0;
       for(var i=1;i<snaps.length;i++){ var a0=+snaps[i-1].total_eur,a1=+snaps[i].total_eur; if(a0&&Math.abs(a1-a0)/a0>0.08){ jumps++; continue; } dv+=a1-a0; }
@@ -8582,7 +8590,7 @@ const Fake = (function(){
     return '<div class="hm-h2"><h2>Accès rapide</h2></div><div class="hm-tiles">'+t.map(function(x){return '<button class="hm-tile" data-goto="'+x[0]+'">'+x[1]+'<small>'+x[2]+'</small></button>';}).join('')+'</div>';
   }
   function hmLoad(){
-    if(HM.snaps===null){ HM.snaps=[]; q('app_value_snapshot','select=day,total_eur&order=day.desc&limit=365').then(function(r){ HM.snaps=(Array.isArray(r)?r:[]).reverse(); hmHero(); }).catch(function(){}); }
+    if(HM.snaps===null){ HM.snaps=[]; q('app_value_history','select=day,total_eur,added_eur,market_eur&order=day.desc&limit=365').then(function(r){ if(Array.isArray(r)&&r.length>1){ HM.recalc=true; HM.snaps=r.reverse(); hmHero(); return; } return q('app_value_snapshot','select=day,total_eur&order=day.desc&limit=365').then(function(r2){ HM.snaps=(Array.isArray(r2)?r2:[]).reverse(); hmHero(); }); }).catch(function(){}); }
     q('app_purchases','select=seller,amount_eur,purchase_date,platform,item_name&received=eq.Non&limit=1000').then(function(r){ r=Array.isArray(r)?r:[]; var by={},sum=0; var lim=Date.now()-21*864e5; HM.late=r.filter(function(x){ return x.purchase_date&&Date.parse(x.purchase_date)<lim; }).sort(function(a,b){return String(a.purchase_date).localeCompare(String(b.purchase_date));}); r.forEach(function(x){ sum+=(+x.amount_eur||0); by[x.seller||'?']=(by[x.seller||'?']||0)+1; });
       var top=Object.keys(by).sort(function(a,b){return by[b]-by[a];})[0]; HM.pur={n:r.length,sum:sum,top:top&&by[top]>1?top+' ('+by[top]+')':null}; hmTodo(); }).catch(function(){});
     q('app_grading','select=grading_status&grading_status=eq.submitted&limit=500').then(function(r){ HM.grad=Array.isArray(r)?r.length:0; hmTodo(); }).catch(function(){});
