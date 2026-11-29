@@ -7793,8 +7793,9 @@ const Fake = (function(){
   }
   /* ============ 🕰️ CARTES ANCIENNES — collection complète : recherche, filtres, tri, vues, totaux (lit app_vintage_cards) ============ */
   var VT={data:[],st:null};
-  var VT_DEF={q:'',own:'all',set:'all',rar:'all',price:'all',spec:'all',img:'all',pl:'all',sort:'val_desc',view:'grid',group:true};
-  var VT_SORTS=[['val_desc','Valeur ↓ (décroissant)'],['val_asc','Valeur ↑ (croissant)'],['achat','Date d\'achat (récent)'],['set','Par set'],['name','Nom (A→Z)'],['num','Numéro'],['qty','Quantité'],['pl_desc','Plus-value ↓'],['pl_asc','Moins-value d\'abord'],['paid_desc','Prix payé ↓'],['psa_desc','Cote PSA 10 ↓']];
+  var VT_DEF={q:'',own:'all',set:'all',rar:'all',price:'all',spec:'all',img:'all',pl:'all',grd:'all',sort:'val_desc',view:'grid',group:true};
+  var VT_SORTS=[['val_desc','Valeur ↓ (décroissant)'],['val_asc','Valeur ↑ (croissant)'],['achat','Date d\'achat (récent)'],['set','Par set'],['name','Nom (A→Z)'],['num','Numéro'],['qty','Quantité'],['pl_desc','Plus-value ↓'],['pl_asc','Moins-value d\'abord'],['paid_desc','Prix payé ↓'],['psa_desc','Cote PSA 10 ↓'],['graded','Gradées d\'abord']];
+  var VT_GRD=[['all','Toutes'],['raw','Brutes'],['graded','Gradées (possédées ou en route)'],['PSA','PSA'],['CGC','CGC'],['BGS','BGS'],['other','Autres gradeurs']];
   var VT_PRICE=[['all','Tous'],['none','À chiffrer'],['lt20','< 20 €'],['20_50','20–50 €'],['50_100','50–100 €'],['gt100','> 100 €']];
   var VT_OWN=[['all','Toutes'],['owned','Possédées'],['route','En route / pas encore']];
   var VT_SPEC=[['all','Toutes'],['errata','⚠️ Erreur d\'impression'],['multi','En plusieurs exemplaires'],['psa','Cote PSA connue'],['sealed','Scellées']];
@@ -7805,7 +7806,10 @@ const Fake = (function(){
   function vtNum(v){ return v==null||v===''?null:Number(v); }
   function vtPrice(c){ return vtNum(c.price_eur); }
   function vtQty(c){ var n=vtNum(c.quantity); return n&&n>0?n:0; }
-  function vtVal(c){ var p=vtPrice(c); if(p==null) return 0; return p*(vtQty(c)||1); }
+  function vtVal(c){ if(vtQty(c)>0 && c.value_eur!=null) return Number(c.value_eur); var p=vtPrice(c); if(p==null) return 0; return p*(vtQty(c)||1); }
+  function vtGLabels(c){ var a=[]; if(c.graded_labels) a=a.concat(String(c.graded_labels).split(', ').map(function(x){return {t:x,route:false};})); if(c.route_grades) a=a.concat(String(c.route_grades).split(', ').map(function(x){return {t:x,route:true};})); return a; }
+  function vtIsGraded(c){ return vtGLabels(c).length>0; }
+  function vtCos(c){ return vtGLabels(c).map(function(g){ return String(g.t).split(' ')[0].toUpperCase(); }); }
   function vtPaid(c){ var a=vtNum(c.paid_purchase_eur); if(a==null) a=vtNum(c.paid_eur); return a; }
   function vtPL(c){ var p=vtPaid(c); if(p==null||vtPrice(c)==null) return null; return vtVal(c)-p; }
   function vtDate(c){ return String(c.last_purchase_date||c.acquired_date||''); }
@@ -7825,6 +7829,7 @@ const Fake = (function(){
     else if(s.spec==='multi') a=a.filter(function(c){return vtQty(c)>1;});
     else if(s.spec==='psa') a=a.filter(function(c){return c.psa9_eur!=null||c.psa10_eur!=null;});
     else if(s.spec==='sealed') a=a.filter(vtSealed);
+    if(s.grd&&s.grd!=='all') a=a.filter(function(c){ var co=vtCos(c); if(s.grd==='raw') return !co.length; if(s.grd==='graded') return co.length>0; if(s.grd==='other') return co.some(function(x){return ['PSA','CGC','BGS'].indexOf(x)<0;}); return co.indexOf(s.grd)>=0; });
     if(s.img==='with') a=a.filter(function(c){return !!narutoImg(c);}); else if(s.img==='without') a=a.filter(function(c){return !narutoImg(c);});
     if(s.pl==='gain') a=a.filter(function(c){var v=vtPL(c);return v!=null&&v>0;});
     else if(s.pl==='loss') a=a.filter(function(c){var v=vtPL(c);return v!=null&&v<0;});
@@ -7840,22 +7845,33 @@ const Fake = (function(){
       if(k==='pl_desc'||k==='pl_asc'){ var px=vtPL(x),py=vtPL(y); if(px==null&&py==null) return 0; if(px==null) return 1; if(py==null) return -1; return k==='pl_desc'?py-px:px-py; }
       if(k==='paid_desc') return (vtPaid(y)||0)-(vtPaid(x)||0);
       if(k==='psa_desc') return (vtNum(y.psa10_eur)||0)-(vtNum(x.psa10_eur)||0);
+      if(k==='graded') return (vtIsGraded(y)?1:0)-(vtIsGraded(x)?1:0)||vtVal(y)-vtVal(x);
       return vtVal(y)-vtVal(x);
     });
     return a;
   }
-  function vtActive(){ var s=VT.st,n=0; ['own','set','rar','price','spec','img','pl'].forEach(function(k){ if(s[k]!=='all') n++; }); return n; }
+  function vtActive(){ var s=VT.st,n=0; ['own','set','rar','price','spec','img','pl','grd'].forEach(function(k){ if(s[k]&&s[k]!=='all') n++; }); return n; }
   function vtBadge(t,bg,fg){ return '<span style="font:800 9.5px ui-monospace,monospace;padding:1px 6px;border-radius:5px;background:'+bg+';color:'+fg+'">'+t+'</span>'; }
   function vtBadges(c){
     var b=[];
     if(c.is_errata) b.push(vtBadge('ERREUR','#fee2e2','#b91c1c'));
     if(vtQty(c)>1) b.push(vtBadge('×'+vtQty(c),'var(--accent)','#fff'));
     if(vtQty(c)===0) b.push(vtBadge('EN ROUTE','#fef3c7','#b45309'));
-    if(c.psa10_eur!=null) b.push(vtBadge('PSA10 '+eur(Number(c.psa10_eur)),'#ede9fe','#6d28d9'));
+    vtGLabels(c).forEach(function(g){ b.push(vtBadge('🏅 '+E(g.t)+(g.route?' · en route':''),'#ede9fe','#6d28d9')); });
+    if(c.psa10_eur!=null && !vtIsGraded(c)) b.push(vtBadge('PSA10 '+eur(Number(c.psa10_eur)),'#f5f3ff','#7c3aed'));
     return b.join(' ');
   }
   function vtPLtag(c){ var v=vtPL(c); if(v==null) return ''; var up=v>=0; return '<span style="font:800 10.5px ui-monospace,monospace;color:'+(up?'#059669':'#dc2626')+'">'+(up?'+':'−')+eur(Math.abs(v))+'</span>'; }
-  function vtPriceTag(c){ var p=vtPrice(c); return p!=null?('<span style="font:900 13px ui-monospace,monospace">'+eur(p)+'</span>'+(vtQty(c)>1?'<span style="font-size:10.5px;color:var(--muted)"> ×'+vtQty(c)+' = '+eur(vtVal(c))+'</span>':'')):'<span style="font:800 10px ui-monospace,monospace;color:#d97706;border:1px solid #d97706;border-radius:5px;padding:1px 6px">À CHIFFRER</span>'; }
+  function vtPriceTag(c){
+    var q=vtQty(c), gq=+(c.graded_quantity||0), rq=+(c.raw_quantity||0), p=vtPrice(c);
+    if(q>0 && gq>0){
+      var pend=+(c.graded_pending||0);
+      var main=(c.graded_value_eur!=null||rq>0)?'<span style="font:900 13px ui-monospace,monospace">'+eur(vtVal(c))+'</span>':'';
+      return main+(pend?' <span style="font:800 10px ui-monospace,monospace;color:#d97706;border:1px solid #d97706;border-radius:5px;padding:1px 6px">COTE GRADÉE À CHIFFRER</span>':'')+
+        (rq>0&&p!=null?'<span style="font-size:10.5px;color:var(--muted)"> dont brute '+eur(p)+(rq>1?' ×'+rq:'')+'</span>':'');
+    }
+    return p!=null?('<span style="font:900 13px ui-monospace,monospace">'+eur(p)+'</span>'+(q>1?'<span style="font-size:10.5px;color:var(--muted)"> ×'+q+' = '+eur(vtVal(c))+'</span>':'')):'<span style="font:800 10px ui-monospace,monospace;color:#d97706;border:1px solid #d97706;border-radius:5px;padding:1px 6px">À CHIFFRER</span>';
+  }
   function vtCard(c){
     return '<div onclick="narutoOpen(\''+E(c.printing_id)+'\')" style="background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden;display:flex;flex-direction:column;cursor:pointer'+(vtQty(c)===0?';opacity:.72':'')+'" onmouseover="this.style.borderColor=\'var(--accent)\'" onmouseout="this.style.borderColor=\'var(--line)\'">'+
       thumb(narutoImg(c))+
@@ -7897,6 +7913,7 @@ const Fake = (function(){
     if(s.spec!=='all') out.push(['spec',lab(VT_SPEC,s.spec)]);
     if(s.img!=='all') out.push(['img',lab(VT_IMG,s.img)]);
     if(s.pl!=='all') out.push(['pl',lab(VT_PL,s.pl)]);
+    if(s.grd&&s.grd!=='all') out.push(['grd',lab(VT_GRD,s.grd)]);
     if(!out.length) return '';
     return '<div style="display:flex;gap:6px;flex-wrap:wrap;margin:0 0 8px">'+out.map(function(o){ return '<span class="chip on" style="padding:5px 10px;font-size:12px" onclick="vtClear(\''+o[0]+'\')">'+E(o[1])+' ✕</span>'; }).join('')+
       '<span class="chip" style="padding:5px 10px;font-size:12px" onclick="vtReset()">Tout effacer</span></div>';
@@ -7930,11 +7947,11 @@ const Fake = (function(){
     var rarOpts=[['all','Tous']].concat(Object.keys(rars).sort().map(function(k){return [k,k];}));
     var sortSel='<div style="display:flex;align-items:center;gap:6px;padding:0 0 8px"><span style="font:800 10.5px system-ui;color:var(--muted);text-transform:uppercase;letter-spacing:.4px;min-width:52px">Trier</span><select onchange="vtSort(this.value)" style="flex:1;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:10px;padding:7px 10px;font-size:13px;font-weight:700">'+
       VT_SORTS.map(function(o){ return '<option value="'+o[0]+'"'+(VT.st.sort===o[0]?' selected':'')+'>'+E(o[1])+'</option>'; }).join('')+'</select></div>';
-    return vtQuickRow('Série','set',setOpts)+vtQuickRow('Type','rar',rarOpts)+vtQuickRow('Prix','price',VT_PRICE)+sortSel;
+    return vtQuickRow('Série','set',setOpts)+vtQuickRow('Type','rar',rarOpts)+vtQuickRow('Prix','price',VT_PRICE)+vtQuickRow('État','grd',[['all','Toutes'],['raw','Brutes'],['graded','Gradées'],['PSA','PSA'],['CGC','CGC']])+sortSel;
   }
   window.vtSetQ=function(k,v){ VT.st[k]=v; vtSave(); vtList(); };
   window.vtClear=function(k){ VT.st[k]='all'; vtSave(); vtList(); };
-  window.vtReset=function(){ ['own','set','rar','price','spec','img','pl'].forEach(function(k){VT.st[k]='all';}); vtSave(); vtList(); var m=document.getElementById('vtFmodal'); if(m&&!m.classList.contains('hidden')) vtBuildFilters(); };
+  window.vtReset=function(){ ['own','set','rar','price','spec','img','pl','grd'].forEach(function(k){VT.st[k]='all';}); vtSave(); vtList(); var m=document.getElementById('vtFmodal'); if(m&&!m.classList.contains('hidden')) vtBuildFilters(); };
   window.vtToggleView=function(){ VT.st.view=VT.st.view==='list'?'grid':'list'; vtSave(); vtList(); };
   function vtEnsureModals(){
     if(document.getElementById('vtFmodal')) return;
@@ -7957,7 +7974,7 @@ const Fake = (function(){
     var rarOpts=[['all','Toutes']].concat(Object.keys(rars).sort().map(function(k){return [k,k];}));
     var cnt=function(key){ return function(v){ return v==='all'?null:vtWith(key,v); }; };
     b.innerHTML=vtSec('Possession','own',VT_OWN,cnt('own'))+vtSec('Série / type de produit','set',setOpts,cnt('set'))+vtSec('Type / rareté','rar',rarOpts,cnt('rar'))+
-      vtSec('Cote','price',VT_PRICE,cnt('price'))+vtSec('Particularités','spec',VT_SPEC,cnt('spec'))+vtSec('Plus-value','pl',VT_PL,cnt('pl'))+vtSec('Photo','img',VT_IMG,cnt('img'));
+      vtSec('État / gradation','grd',VT_GRD,cnt('grd'))+vtSec('Cote','price',VT_PRICE,cnt('price'))+vtSec('Particularités','spec',VT_SPEC,cnt('spec'))+vtSec('Plus-value','pl',VT_PL,cnt('pl'))+vtSec('Photo','img',VT_IMG,cnt('img'));
   }
   window.vtSet=function(k,v){ VT.st[k]=v; vtSave(); vtBuildFilters(); vtList(); };
   window.vtOpenF=function(){ vtEnsureModals(); vtBuildFilters(); document.getElementById('vtFmodal').classList.remove('hidden'); };
@@ -8197,9 +8214,62 @@ const Fake = (function(){
       '<div id="narutoAchatBox"></div>'+
       '<div style="font-weight:900;font-size:13px;margin:2px 2px 0">Achats</div>'+
       '<div id="narutoPurs"><div style="color:var(--muted);font-size:12px;padding:6px 2px">…</div></div>'+
+      (c.game==='VINTAGE'?'<div style="font-weight:900;font-size:13px;margin:14px 2px 6px">🏅 Exemplaires &amp; gradation</div><div id="vtGrade"></div>':'')+
     '</div>';
     narutoLoadPurs(pid);
+    if(c.game==='VINTAGE') vtGradeRender(pid);
   };
+  /* ---- Cartes anciennes : gestion des exemplaires gradés (même RPC que la collection : set_item_grade / add_graded_to_collection) ---- */
+  var VTG_COS=['PSA','CGC','BGS','SGC','ARS'], VTG_GR=[10,9.5,9,8.5,8,7,6,5];
+  var VTG={pid:null,edit:null,co:'PSA',gr:10};
+  function vtgBtn(lbl,on,js){ return '<button onclick="'+js+'" style="font:800 12px system-ui;padding:7px 11px;border-radius:9px;cursor:pointer;min-height:36px;'+(on?'background:var(--accent);color:#111;border:1px solid var(--accent)':'background:var(--panel);color:var(--ink);border:1px solid var(--line)')+'">'+lbl+'</button>'; }
+  function vtgEditor(itemId,cert){
+    return '<div style="border:1px solid var(--line);border-radius:11px;padding:10px;margin-top:8px;background:var(--bg)">'+
+      '<div style="font-size:11px;color:var(--muted);font-weight:700;margin-bottom:5px">Gradeur</div><div style="display:flex;gap:6px;flex-wrap:wrap">'+VTG_COS.map(function(co){return vtgBtn(co,VTG.co===co,"vtgCo('"+co+"')");}).join('')+'</div>'+
+      '<div style="font-size:11px;color:var(--muted);font-weight:700;margin:9px 0 5px">Note</div><div style="display:flex;gap:6px;flex-wrap:wrap">'+VTG_GR.map(function(g){return vtgBtn(String(g).replace('.',','),VTG.gr===g,'vtgGr('+g+')');}).join('')+'</div>'+
+      '<div style="font-size:11px;color:var(--muted);font-weight:700;margin:9px 0 5px">N° de certificat (option.)</div><input id="vtgCert" value="'+E(cert||'')+'" placeholder="ex. 4412345001" style="width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid var(--line);border-radius:9px;background:var(--panel);color:var(--ink);font-size:14px">'+
+      '<div style="display:flex;gap:8px;margin-top:10px">'+
+        '<button onclick="vtgSave(\''+E(itemId||'')+'\')" style="flex:1;font:800 13px system-ui;padding:10px;border-radius:10px;cursor:pointer;background:var(--accent);color:#111;border:0;min-height:42px">'+(itemId?'Enregistrer':'Ajouter cet exemplaire gradé')+'</button>'+
+        '<button onclick="vtgCancel()" style="font:800 13px system-ui;padding:10px 14px;border-radius:10px;cursor:pointer;background:var(--panel);color:var(--ink);border:1px solid var(--line)">Annuler</button>'+
+      '</div></div>';
+  }
+  window.vtGradeRender=function(pid){
+    VTG.pid=pid; var box=document.getElementById('vtGrade'); if(!box) return;
+    var c=NARUTO_CARDS[pid]||{}; var items=Array.isArray(c.items)?c.items:[];
+    var rows=items.map(function(it){
+      var lab=it.graded?('<span style="font:800 11px ui-monospace,monospace;padding:2px 7px;border-radius:6px;background:#ede9fe;color:#6d28d9">'+E((it.company||'')+' '+String(it.grade).replace(/\.0+$/,'').replace('.',','))+'</span>'+(it.cert?' <span style="font-size:11px;color:var(--muted)">cert '+E(it.cert)+'</span>':'')):'<span style="font:800 11px ui-monospace,monospace;padding:2px 7px;border-radius:6px;background:var(--chip,#eee);color:var(--ink)">BRUTE</span>';
+      var v=it.graded?(it.value!=null?eur(Number(it.value)):'<span style="color:#d97706;font-weight:800">cote à chiffrer</span>'):(c.price_eur!=null?eur(Number(c.price_eur)):'<span style="color:#d97706;font-weight:800">à chiffrer</span>');
+      var ed=(VTG.edit===it.item_id)?vtgEditor(it.item_id,it.cert):'';
+      return '<div style="border:1px solid var(--line);border-radius:11px;padding:9px 11px;margin-bottom:7px;background:var(--panel)"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">'+lab+(it.qty>1?' <b>×'+it.qty+'</b>':'')+
+        '<span style="margin-left:auto;font:800 13px ui-monospace,monospace">'+v+'</span></div>'+
+        '<div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap">'+
+          (it.graded?vtgBtn('Modifier la note',false,"vtgEdit('"+it.item_id+"','"+E(it.company||'PSA')+"',"+(+it.grade||10)+")")+vtgBtn('Repasser en brute',false,"vtgRaw('"+it.item_id+"')"):vtgBtn('🏅 Passer en gradée',false,"vtgEdit('"+it.item_id+"','PSA',10)"))+
+        '</div>'+ed+'</div>';
+    }).join('');
+    if(!items.length) rows='<div style="color:var(--muted);font-size:12px;padding:4px 2px 8px">Aucun exemplaire reçu pour l\'instant'+(c.route_grades?' — en route : <b>'+E(c.route_grades)+'</b>':'')+'.</div>';
+    box.innerHTML=rows+(VTG.edit==='__new'?vtgEditor('',''):'<button onclick="vtgEdit(\'__new\',\'PSA\',10)" style="font:800 12px system-ui;padding:9px 13px;border-radius:10px;cursor:pointer;background:var(--panel);color:var(--accent);border:1px dashed var(--accent);min-height:40px">➕ Ajouter un exemplaire gradé</button>')+
+      '<div style="font-size:11px;color:var(--muted);margin-top:8px">La valeur d\'un exemplaire gradé = dernière vente connue pour ce gradeur et cette note. Sans vente connue : « cote à chiffrer » (non comptée dans le total).</div>';
+  };
+  window.vtgEdit=function(id,co,gr){ VTG.edit=id; VTG.co=co||'PSA'; VTG.gr=gr||10; vtGradeRender(VTG.pid); };
+  window.vtgCancel=function(){ VTG.edit=null; vtGradeRender(VTG.pid); };
+  window.vtgCo=function(co){ VTG.co=co; var cv=document.getElementById('vtgCert'); var keep=cv?cv.value:''; vtGradeRender(VTG.pid); var n=document.getElementById('vtgCert'); if(n) n.value=keep; };
+  window.vtgGr=function(g){ VTG.gr=g; var cv=document.getElementById('vtgCert'); var keep=cv?cv.value:''; vtGradeRender(VTG.pid); var n=document.getElementById('vtgCert'); if(n) n.value=keep; };
+  function vtgRpc(fn,body){ return fetch(SB+'/rest/v1/rpc/'+fn,{method:'POST',headers:{apikey:ANON,Authorization:'Bearer '+ANON,'Content-Type':'application/json'},body:JSON.stringify(body)}).then(function(r){ return r.text().then(function(t){ if(!r.ok){ var m=t; try{ m=JSON.parse(t).message||t; }catch(e){} throw new Error(m); } return t; }); }); }
+  function vtgRefresh(){
+    var pid=VTG.pid;
+    return q('app_vintage_cards','select=*&printing_id=eq.'+encodeURIComponent(pid)).then(function(d){ var c=d&&d[0]; if(!c) return;
+      var old=NARUTO_CARDS[pid]||{}; if(!c.image_url&&old.image_url) c.image_url=old.image_url; c.owned=(+c.quantity||0)>0; NARUTO_CARDS[pid]=c;
+      if(typeof VT!=='undefined'&&VT.data){ for(var i=0;i<VT.data.length;i++){ if(VT.data[i].printing_id===pid){ VT.data[i]=c; break; } } }
+      VTG.edit=null; vtGradeRender(pid); try{ vtList(); }catch(e){}
+    });
+  }
+  window.vtgSave=function(itemId){
+    var cert=(document.getElementById('vtgCert')||{}).value||null;
+    var p=itemId?vtgRpc('set_item_grade',{p_item:itemId,p_graded:true,p_company:VTG.co,p_grade:VTG.gr,p_cert:cert||null})
+                :vtgRpc('add_graded_to_collection',{p_printing:VTG.pid,p_company:VTG.co,p_grade:VTG.gr,p_cert:cert||null});
+    p.then(vtgRefresh).catch(function(e){ alert('Erreur : '+e.message); });
+  };
+  window.vtgRaw=function(itemId){ if(!confirm('Repasser cet exemplaire en carte brute ?')) return; vtgRpc('set_item_grade',{p_item:itemId,p_graded:false}).then(vtgRefresh).catch(function(e){ alert('Erreur : '+e.message); }); };
   function narutoLoadPurs(pid){
     q('app_purchases','select=id,purchase_date,seller,platform,amount_eur,subtotal_eur,received,reference&printing_id=eq.'+encodeURIComponent(pid)+'&order=purchase_date.desc').then(function(rows){
       var b=document.getElementById('narutoPurs'); if(!b)return;
