@@ -4125,12 +4125,12 @@ function prodToBuyHtml(rows){
   cats.forEach(cat=>{
     const miss=rows.filter(r=>r.category===cat && !(r.owned_qty>0)).sort((a,b)=>String(b.sort_date||'').localeCompare(String(a.sort_date||'')));
     if(!miss.length) return;
-    const isNew=r=>r.sort_date&&Date.parse(r.sort_date)>=recent;
+    const isNew=r=>{ if(!r.sort_date) return false; const t=Date.parse(r.sort_date); if(new Date(t).getFullYear()>=2900) return r.price_eur==null; /* date inconnue : « annoncé » seulement s'il n'a pas encore de prix de marché */ return t>=recent; };
     const news=miss.filter(isNew), olds=miss.filter(r=>!isNew(r));
     total+=miss.length; totalNew+=news.length; news.forEach(r=>{ if(r.price_eur) totalEur+=+r.price_eur; });
     const line=r=>{ const idx=rows.indexOf(r); const q=encodeURIComponent(prodBuyQuery(r)); const qe=encodeURIComponent(prodBuyQuery(r)+' japanese sealed');
       let d=r.sort_date?Date.parse(r.sort_date):null; const unk=d&&new Date(d).getFullYear()>=2900; if(unk) d=null; const fut=d&&d>now;
-      const tag=d?('<span style="font:800 10px system-ui;padding:1px 6px;border-radius:6px;'+(fut?'background:rgba(110,139,255,.16);color:#8FA6FF':'background:rgba(16,185,129,.14);color:#10B981')+'">'+(fut?'sort le ':'sorti le ')+new Date(d).toLocaleDateString('fr-FR',{day:'2-digit',month:'2-digit',year:'2-digit'})+'</span>'):(unk?'<span style="font:800 10px system-ui;padding:1px 6px;border-radius:6px;background:rgba(110,139,255,.16);color:#8FA6FF">annoncé · date à venir</span>':'');
+      const tag=d?('<span style="font:800 10px system-ui;padding:1px 6px;border-radius:6px;'+(fut?'background:rgba(110,139,255,.16);color:#8FA6FF':'background:rgba(16,185,129,.14);color:#10B981')+'">'+(fut?'sort le ':'sorti le ')+new Date(d).toLocaleDateString('fr-FR',{day:'2-digit',month:'2-digit',year:'2-digit'})+'</span>'):(unk&&r.price_eur==null?'<span style="font:800 10px system-ui;padding:1px 6px;border-radius:6px;background:rgba(110,139,255,.16);color:#8FA6FF">annoncé · date à venir</span>':'');
       const a=(u,t)=>'<a href="'+u+'" target="_blank" rel="noopener" style="font:800 11px system-ui;padding:4px 8px;border-radius:7px;background:var(--chip);color:var(--ink);text-decoration:none">'+t+'</a>';
       return '<div style="display:flex;gap:9px;align-items:center;padding:8px 0;border-top:1px solid var(--line)">'+
         '<div style="width:34px;height:34px;flex:0 0 34px;border-radius:7px;overflow:hidden;background:var(--chip);display:flex;align-items:center;justify-content:center">'+(r.image_url?'<img referrerpolicy="no-referrer" src="'+esc(r.image_url)+'" style="width:100%;height:100%;object-fit:cover" onerror="this.parentNode.textContent=\'📦\'">':'📦')+'</div>'+
