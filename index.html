@@ -3426,6 +3426,41 @@ async function toggleReceived(id){
     }
   }catch(e){ achatToast('Erreur réseau — réessaie', false); }
 }
+/* b181 : file « À identifier » — achats sans carte identifiée ; recherche dans le catalogue (cartes OP + 10 034 cartes anciennes) et choix sur image. */
+let IDQ_OPEN=false;
+function idQueueHtml(){
+  const q=(ACHATS||[]).filter(x=>x.needs_id && x.category!=='baseline');
+  if(!q.length) return '';
+  const rows=q.map(x=>'<div style="border-top:1px solid var(--line);padding:9px 0">'+
+    '<div style="display:flex;justify-content:space-between;gap:8px"><div style="min-width:0"><div style="font-weight:800;font-size:13px">'+esc(x.item_name||'Achat')+'</div>'+
+    '<div style="font-size:11.5px;color:var(--muted)">'+esc(x.seller||'')+' · '+achatDate(x.purchase_date)+' · '+eur(+x.amount_eur||0)+(x.grade?' · '+esc(x.grade):'')+(isRecu(x.received)?' · reçu':' · en route')+'</div></div></div>'+
+    '<div style="display:flex;gap:6px;margin-top:7px"><input id="idq_'+x.id+'" placeholder="Nom, n°, série… ex. Luffy Visual Adventure 129" style="flex:1;min-width:0;padding:8px 10px;border-radius:9px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font-size:13px" onkeydown="if(event.key===\'Enter\')idSearch(\''+x.id+'\')">'+
+    '<button onclick="idSearch(\''+x.id+'\')" style="padding:8px 12px;border-radius:9px;border:none;background:var(--accent);color:#111;font-weight:800;cursor:pointer">Chercher</button></div>'+
+    '<div id="idres_'+x.id+'"></div></div>').join('');
+  return '<details '+(IDQ_OPEN?'open ':'')+'ontoggle="IDQ_OPEN=this.open" style="background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:11px 14px;margin-bottom:12px">'+
+    '<summary style="cursor:pointer;list-style:revert;font-weight:900;font-size:14px">🔍 À identifier <span style="font-weight:700;font-size:12px;color:var(--muted)">· '+q.length+' achat'+(q.length>1?'s':'')+' sans carte reconnue</span></summary>'+
+    '<div style="font-size:11.5px;color:var(--muted);margin-top:6px">Tape ce que tu lis sur la carte (nom, numéro, série), puis touche la bonne image. Si l\'achat est déjà reçu, la carte entre directement dans ta collection avec son prix payé.</div>'+rows+'</details>';
+}
+async function idSearch(id){
+  const inp=document.getElementById('idq_'+id); const box=document.getElementById('idres_'+id); if(!box) return;
+  box.innerHTML='<div style="font-size:12px;color:var(--muted);padding:8px 0">Recherche…</div>';
+  try{
+    const r=await fetch(SB+'/rest/v1/rpc/purchase_id_candidates',{method:'POST',headers:{apikey:ANON,Authorization:'Bearer '+ANON,'Content-Type':'application/json'},body:JSON.stringify({p_id:id,p_query:(inp&&inp.value.trim())||null})});
+    const j=await r.json();
+    if(!Array.isArray(j)||!j.length){ box.innerHTML='<div style="font-size:12px;color:var(--muted);padding:8px 0">Rien trouvé — essaie avec le nom en anglais ou le numéro imprimé.</div>'; return; }
+    box.innerHTML='<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px;margin-top:8px">'+j.map(c=>
+      '<button onclick="idPick(\''+id+'\',\''+c.kind+'\',\''+String(c.ref).replace(/'/g,'')+'\')" style="text-align:left;padding:5px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer">'+
+      '<div style="aspect-ratio:63/88;border-radius:6px;overflow:hidden;background:var(--chip);display:flex;align-items:center;justify-content:center">'+(c.image_url?'<img loading="lazy" referrerpolicy="no-referrer" src="'+esc(c.image_url)+'" style="width:100%;height:100%;object-fit:cover">':'🃏')+'</div>'+
+      '<div style="font-weight:800;font-size:11.5px;margin-top:4px;line-height:1.2">'+esc(c.label||'')+'</div><div style="font-size:10.5px;color:var(--muted);line-height:1.25">'+esc(c.sub||'')+'</div></button>').join('')+'</div>';
+  }catch(e){ box.innerHTML='<div style="font-size:12px;color:#F87171;padding:8px 0">Erreur réseau — réessaie.</div>'; }
+}
+async function idPick(id,kind,ref){
+  try{
+    const r=await fetch(SB+'/rest/v1/rpc/identify_purchase',{method:'POST',headers:{apikey:ANON,Authorization:'Bearer '+ANON,'Content-Type':'application/json'},body:JSON.stringify({p_id:id,p_printing:kind==='printing'?ref:null,p_cat:kind==='vintage'?ref:null})});
+    const j=await r.json(); achatToast((j&&j.msg)||'Identifiée', !!(j&&j.ok));
+    if(j&&j.ok){ const a=ACHATS.find(x=>String(x.id)===String(id)); if(a){ a.needs_id=false; a.printing_id=j.printing_id; } IDQ_OPEN=true; renderAchats(); }
+  }catch(e){ achatToast('Erreur réseau — réessaie', false); }
+}
 function achatToast(msg, good){
   let t=document.getElementById('achatToast'); if(!t){ t=document.createElement('div'); t.id='achatToast'; t.style.cssText='position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:9999;max-width:92vw;padding:11px 16px;border-radius:12px;font:700 13.5px system-ui;box-shadow:0 8px 24px rgba(0,0,0,.3);transition:opacity .3s'; document.body.appendChild(t); }
   t.style.background=good?'#047857':'#1f2937'; t.style.color='#fff'; t.textContent=msg; t.style.opacity='1';
@@ -3461,6 +3496,7 @@ function renderAchats(){
   let h='';
   // sélecteur de période
   h+='<div class="chiprow" style="margin-bottom:12px">'+ACHAT_PERIODS.map(([v,l])=>'<div class="chip'+(state.achatPeriod===v?' on':'')+'" onclick="setAchatPeriod(\''+v+'\')">'+l+'</div>').join('')+'</div>';
+  h+=idQueueHtml();
   if(cutoff){
     // Plus-value CARTES sur la période (achats reliés à la collection)
     const pnl=acqVal-acqCost; const pct=acqCost?(pnl/acqCost*100):0; const pos=pnl>=0;
