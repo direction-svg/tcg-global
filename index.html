@@ -3469,7 +3469,7 @@ async function renderInventaire(){
   try{ await ensureCollLoaded(); }catch(e){}
   try{ await loadProductValue(); }catch(e){}
   let prods=[]; try{ const r=await fetch(SB+'/rest/v1/app_products?owned_qty=gt.0&select=product_id,name,category,language,image_url,price_eur,owned_qty&order=category,name&limit=1000',{headers:{apikey:ANON,Authorization:'Bearer '+ANON}}); const j=await r.json(); if(Array.isArray(j)) prods=j; }catch(e){}
-  if(state.mode!=='b4_inventaire') return;
+  { const on=document.querySelector('#subTabs .on'); if(!on||on.dataset.spacetab!=='inventaire') return; }
   const all=(DATA||[]).concat(OTHER_ROWS||[]).filter(c=>c&&!PROD_EXCL.has(String(c.item_id)));
   const gameOf=c=>c.game||((OTHER_ROWS||[]).indexOf(c)>=0?'VINTAGE':'ONE_PIECE');
   const GL={ONE_PIECE:'One Piece TCG',NARUTO:'Naruto',VINTAGE:'Cartes anciennes'};
