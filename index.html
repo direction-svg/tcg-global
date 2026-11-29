@@ -3426,8 +3426,10 @@ function renderAchats(){
   const stage=document.getElementById('stage'); stage.className="";
   const num=x=>+x.amount_eur||0;
   const mk=(MKT||'EU').toLowerCase();
-  const pv=PORTVAL||{};
-  const havePv=!!PORTVAL;
+  /* b177 : la vue app_portfolio_value n'existe plus — plus-value globale calculée ici :
+     valeur actuelle = total de l'accueil (cartes OP + Naruto + anciennes + scellés), investi = tous les achats hors baseline. */
+  let pv=PORTVAL||{}; let havePv=!!PORTVAL;
+  if(!havePv){ try{ const ok=(typeof DATALOADED!=='undefined'&&DATALOADED&&Array.isArray(DATA)&&DATA.length); if(ok){ const t=collSplit(); const inv=ACHATS.filter(x=>x.category!=='baseline').reduce((s,x)=>s+(+x.amount_eur||0),0); pv={invested:inv, products:0}; pv['cards_'+(MKT||'EU').toLowerCase()]=t.total; havePv=true; } else { setTimeout(()=>{ if(state.mode==='achats') renderAchats(); },800); } }catch(e){} }
   const cutoff=(state.achatPeriod&&state.achatPeriod!=='all')?state.achatPeriod:null;
   const periodLbl=(ACHAT_PERIODS.find(p=>p[0]===state.achatPeriod)||['','Depuis le début'])[1];
   // achats hors baseline, filtrés par période
@@ -4500,7 +4502,7 @@ async function homeBriefing(){
   }catch(e){ box.innerHTML='<div class="txt" style="color:var(--muted);font-size:13px">Erreur, réessaie.</div><button class="hbriefbtn" onclick="homeBriefing()">Réessayer</button>'; }
 }
 document.getElementById('modeSeg').addEventListener('click',e=>{const b=e.target.closest('button'); if(b) setMode(b.dataset.m);});
-const APP_VERSION='Version b176 · 29/11 — Catalyseurs, Portefeuille et JP vs EN réparés ; pages lentes accélérées ; alerte colis en retard.';
+const APP_VERSION='Version b177 · 29/11 — Achats : plus-value globale réparée ; Catalyseurs, Portefeuille, JP vs EN réparés ; alerte colis en retard.';
 { const nv=document.getElementById('navVersion'); if(nv) nv.textContent=APP_VERSION; }
 /* b165 : région (#mktSeg) déplacée dans le tiroir, boutons câblés en onclick inline (setMarket) — plus de délégation ici */
 const CATARRS=["catColors","catCats","catRarities","catTreats","catProvs","catEvents","catTiers","catRegions","catFinish","catSets"];
