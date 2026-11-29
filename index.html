@@ -4695,7 +4695,7 @@ async function homeBriefing(){
   }catch(e){ box.innerHTML='<div class="txt" style="color:var(--muted);font-size:13px">Erreur, réessaie.</div><button class="hbriefbtn" onclick="homeBriefing()">Réessayer</button>'; }
 }
 document.getElementById('modeSeg').addEventListener('click',e=>{const b=e.target.closest('button'); if(b) setMode(b.dataset.m);});
-const APP_VERSION='Version b172 · 29/11 — Nouvel accueil : valeur + courbe, à traiter, mouvements, pépites, agenda, accès rapide.';
+const APP_VERSION='Version b173 · 29/11 — Menu simplifié : Collections · Explorer · Agir · Outils · Réglages.';
 { const nv=document.getElementById('navVersion'); if(nv) nv.textContent=APP_VERSION; }
 /* b165 : région (#mktSeg) déplacée dans le tiroir, boutons câblés en onclick inline (setMarket) — plus de délégation ici */
 const CATARRS=["catColors","catCats","catRarities","catTreats","catProvs","catEvents","catTiers","catRegions","catFinish","catSets"];
@@ -8652,7 +8652,7 @@ const Fake = (function(){
      du tiroir → 0 fonction devenue inaccessible. L'ancienne nav b128 reste en fallback (↺). ---- */
   var SPACE_TABS={
     home:[],
-    collection:[['collection','Cartes'],['ops','Gradation'],['products','Produits scellés'],['achats','Achats'],['ventes','Ventes'],['valider','À vérifier']],
+    collection:[['collection','Cartes'],['ops','Gradation'],['products','Produits scellés'],['achats','Achats & réceptions']],
     catalog:[['catalog','Cartes du jeu'],['sets','Sets'],['objectifs','Objectifs']],
     buy:[['buy','Opportunités'],['cibler','À cibler'],['ecarts','Comparer JP/EN'],['preachat','Avant d\'acheter']],
     marche:[['int_move','Mouvements'],['int_new','Nouveautés & rares'],['premium','Premium & Grails'],['int_alert','Surveiller'],['offre','Catalyseurs']],
@@ -8676,7 +8676,23 @@ const Fake = (function(){
   function navBtn(m,lbl,active){ return '<button data-b4="'+m+'" style="display:block;width:100%;text-align:left;padding:10px 14px;border:0;background:'+(active?'var(--chip)':'transparent')+';color:'+(active?'var(--ink)':'var(--muted)')+';font-weight:'+(active?'800':'700')+';font-size:13.5px;cursor:pointer;border-radius:9px">'+lbl+'</button>'; }
   function buildNav(){
     var nav=document.getElementById('modeSeg'); if(!nav)return;
-    var h='<div class="navset">'+
+    /* b173 (audit 29/11, étape 1) : menu en 4 groupes — Collections · Explorer · Agir · Outils & réglages. Rien n'est supprimé. */
+    var EXPLORE_LIST=[['catalog','🗂️ Catalogue'],['nouveautes','🆕 Nouveautés JP'],['marche','📈 Marché']];
+    var AGIR_LIST=[['buy','🎯 Acheter'],['ops','🏅 Gradation']];
+    var ANALYSE_LIST=[['conviction','Portefeuille'],['risque','Risque'],['int_fam','Familles'],['ouvrir','Ouvrir ?'],['agenda','Agenda'],['gradation','Envois grading'],['int_opp','Opportunités (marché)']];
+    var OUTILS_LIST=[['live','Live'],['gradeia','Gradation IA'],['ia','Assistant IA']];
+    var REGL_LIST=[['valider','À vérifier'],['couverture','Couverture & santé des données']];
+    var grp=function(t){ return '<div class="navgrp" style="margin-top:10px">'+t+'</div>'; };
+    var h=navBtn('home','🏠 Accueil','home'===b4active)+
+      '<div class="navgrp" style="margin-top:10px">Collections</div>'+[['ONE_PIECE','🏴‍☠️ One Piece'],['NARUTO','🍥 Naruto'],['VINTAGE','🕰️ Cartes anciennes']].map(function(x){ var cur=({collection:'ONE_PIECE',naruto:'NARUTO',vintage:'VINTAGE'})[b4active]||''; return '<button data-b4="__game_'+x[0]+'" data-gamenav="'+x[0]+'" style="display:block;width:100%;text-align:left;padding:10px 14px;border:0;cursor:pointer;border-radius:9px;font-size:13.5px;font-weight:'+(cur===x[0]?'800':'600')+';background:'+(cur===x[0]?'var(--chip)':'transparent')+';color:'+(cur===x[0]?'var(--ink)':'var(--muted)')+'">'+x[1]+'</button>'; }).join('')+
+      grp('Explorer')+EXPLORE_LIST.map(function(x){return navBtn(x[0],x[1],x[0]===b4active);}).join('')+
+      grp('Agir')+AGIR_LIST.map(function(x){return navBtn(x[0],x[1],x[0]===b4active);}).join('')+
+      '<button data-b4="__import" style="margin-top:10px;display:block;width:100%;text-align:left;padding:10px 14px;border:0;background:transparent;color:var(--accent);font-weight:800;font-size:13.5px;cursor:pointer;border-radius:9px">➕ Importer un achat (photo)</button>'+
+      '<button data-b4="__manual" style="margin-top:4px;display:block;width:100%;text-align:left;padding:10px 14px;border:0;background:transparent;color:var(--accent);font-weight:800;font-size:13.5px;cursor:pointer;border-radius:9px">✍️ Saisie manuelle (image + prix en ligne)</button>'+
+      grp('Outils')+OUTILS_LIST.map(function(x){return navBtn(x[0],x[1],false);}).join('')+
+      '<details style="margin-top:6px"><summary style="cursor:pointer;padding:9px 14px;font-size:12.5px;font-weight:800;color:var(--muted);list-style:revert">Analyse — à fusionner (étape 2)</summary>'+ANALYSE_LIST.map(function(x){return navBtn(x[0],x[1],false);}).join('')+'</details>'+
+      grp('Réglages')+REGL_LIST.map(function(x){return navBtn(x[0],x[1],false);}).join('')+
+      '<div class="navset" style="margin-top:6px">'+
         '<div class="navgrp">Marché de valorisation</div>'+
         '<div class="mktseg mktseg-drawer" id="mktSeg" title="Marché">'+
           '<button data-k="JP" onclick="event.stopPropagation();setMarket(\'JP\')">🇯🇵 JP</button>'+
@@ -8685,13 +8701,6 @@ const Fake = (function(){
         '</div>'+
         '<div class="navsetrow"><span>Thème clair / sombre</span><button class="iconbtn" id="themeBtn" title="Thème" onclick="event.stopPropagation();toggleTheme()">&#9790;</button></div>'+
       '</div>'+
-      navBtn('home','🏠 Accueil','home'===b4active)+
-      '<div class="navgrp" style="margin-top:10px">Collections</div>'+[['ONE_PIECE','🏴‍☠️ One Piece'],['NARUTO','🍥 Naruto'],['VINTAGE','🕰️ Cartes anciennes']].map(function(x){ var cur=({collection:'ONE_PIECE',naruto:'NARUTO',vintage:'VINTAGE'})[b4active]||''; return '<button data-b4="__game_'+x[0]+'" data-gamenav="'+x[0]+'" style="display:block;width:100%;text-align:left;padding:10px 14px;border:0;cursor:pointer;border-radius:9px;font-size:13.5px;font-weight:'+(cur===x[0]?'800':'600')+';background:'+(cur===x[0]?'var(--chip)':'transparent')+';color:'+(cur===x[0]?'var(--ink)':'var(--muted)')+'">'+x[1]+'</button>'; }).join('')+
-      '<div class="navgrp" style="margin-top:10px">Espaces</div>'+SPACE_LIST.map(function(x){return navBtn(x[0],x[1],x[0]===b4active);}).join('')+
-      '<div class="navgrp" style="margin-top:10px">Avancé · rangé en Phase 2</div>'+ADV_LIST.map(function(x){return navBtn(x[0],x[1],false);}).join('')+
-      '<div class="navgrp" style="margin-top:10px">Outils</div>'+TOOLS_LIST.map(function(x){return navBtn(x[0],x[1],false);}).join('')+
-      '<button data-b4="__import" style="margin-top:10px;display:block;width:100%;text-align:left;padding:10px 14px;border:0;background:transparent;color:var(--accent);font-weight:800;font-size:13.5px;cursor:pointer;border-radius:9px">➕ Importer un achat (photo)</button>'+
-      '<button data-b4="__manual" style="margin-top:4px;display:block;width:100%;text-align:left;padding:10px 14px;border:0;background:transparent;color:var(--accent);font-weight:800;font-size:13.5px;cursor:pointer;border-radius:9px">✍️ Saisie manuelle (image + prix en ligne)</button>'+
       '<button data-b4="__revert" style="margin-top:14px;display:block;width:100%;text-align:left;padding:9px 14px;border:1px solid var(--line);background:var(--panel);color:var(--muted);font-weight:700;font-size:12px;cursor:pointer;border-radius:9px">↺ Revenir à l\'ancienne nav (b128)</button>'+
       '<div id="navVersion" style="margin-top:14px;padding:8px 12px 4px;font-size:11px;color:var(--muted);opacity:.8">'+E(typeof APP_VERSION!=='undefined'?APP_VERSION:'')+'</div>';
     nav.innerHTML=h;
