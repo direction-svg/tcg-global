@@ -3468,7 +3468,10 @@ async function renderInventaire(){
   const stage=document.getElementById('stage'); stage.className=''; stage.innerHTML='<div class="loading">Préparation de l\'inventaire…</div>';
   try{ await ensureCollLoaded(); }catch(e){}
   try{ await loadProductValue(); }catch(e){}
-  let prods=[]; try{ const r=await fetch(SB+'/rest/v1/app_products?owned_qty=gt.0&select=product_id,name,category,language,image_url,price_eur,owned_qty&order=category,name&limit=1000',{headers:{apikey:ANON,Authorization:'Bearer '+ANON}}); const j=await r.json(); if(Array.isArray(j)) prods=j; }catch(e){}
+  let prods=[], cardsMode=new Set(); try{ const [r,ra]=await Promise.all([fetch(SB+'/rest/v1/app_products?owned_qty=gt.0&select=product_id,name,category,language,image_url,price_eur,owned_qty&order=category,name&limit=1000',{headers:{apikey:ANON,Authorization:'Bearer '+ANON}}),
+    fetch(SB+'/rest/v1/app_product_arb_mv?select=product_id,resolved_mode',{headers:{apikey:ANON,Authorization:'Bearer '+ANON}})]); const j=await r.json(); if(Array.isArray(j)) prods=j; const ja=await ra.json(); if(Array.isArray(ja)) ja.forEach(x=>{ if(x.resolved_mode==='cards') cardsMode.add(String(x.product_id)); }); }catch(e){}
+  /* arbitrage identique à l'app : un produit « compté via ses cartes » n'est pas compté une 2e fois comme boîte */
+  const pv=p=>cardsMode.has(String(p.product_id))?0:(+p.price_eur||0)*(+p.owned_qty||0);
   { const on=document.querySelector('#subTabs .on'); if(!on||on.dataset.spacetab!=='inventaire') return; }
   const all=(DATA||[]).concat(OTHER_ROWS||[]).filter(c=>c&&!PROD_EXCL.has(String(c.item_id)));
   const gameOf=c=>c.game||((OTHER_ROWS||[]).indexOf(c)>=0?'VINTAGE':'ONE_PIECE');
@@ -3477,7 +3480,7 @@ async function renderInventaire(){
   const det=rows.filter(x=>x.u>=INV_MIN || x.c.is_graded).sort((a,b)=>b.t-a.t);
   const rest=rows.filter(x=>!(x.u>=INV_MIN || x.c.is_graded));
   const restBy={}; rest.forEach(x=>{ const g=GL[gameOf(x.c)]||'Autres'; restBy[g]=restBy[g]||{n:0,v:0}; restBy[g].n+=x.q; restBy[g].v+=x.t; });
-  const cardsTot=rows.reduce((s,x)=>s+x.t,0), prodTot=prods.reduce((s,p)=>s+(+p.price_eur||0)*(+p.owned_qty||0),0);
+  const cardsTot=rows.reduce((s,x)=>s+x.t,0), prodTot=prods.reduce((s,p)=>s+pv(p),0);
   const nCards=rows.reduce((s,x)=>s+x.q,0), nProd=prods.reduce((s,p)=>s+(+p.owned_qty||0),0);
   const today=new Date().toLocaleDateString('fr-FR',{day:'2-digit',month:'long',year:'numeric'});
   const img=u=>u?'<img loading="lazy" referrerpolicy="no-referrer" src="'+esc(u)+'" style="width:44px;height:61px;object-fit:cover;border-radius:4px">':'';
@@ -3497,7 +3500,7 @@ async function renderInventaire(){
   const rk=Object.keys(restBy);
   if(rk.length) h+='<h3 style="margin:18px 0 6px">Autres cartes (moins de '+INV_MIN+' € l\'unité)</h3><table><tr><th>Collection</th><th class="num">Quantité</th><th class="num">Valeur estimée</th></tr>'+rk.map(k=>'<tr><td>'+esc(k)+'</td><td class="num">'+restBy[k].n+'</td><td class="num">'+eur0(restBy[k].v)+'</td></tr>').join('')+'</table>';
   h+='<h3 style="margin:18px 0 6px">Produits scellés ('+prods.length+' lignes)</h3><table><tr><th></th><th>Produit</th><th>Type</th><th class="num">Qté</th><th class="num">Valeur unit.</th><th class="num">Total</th></tr>'+
-     prods.map(p=>'<tr><td>'+img(p.image_url)+'</td><td><b>'+esc(p.name)+'</b><div style="font-size:11px;color:var(--muted)">'+esc(p.language||'')+'</div></td><td>'+esc(PROD_CAT_LABELS[p.category]||p.category||'')+'</td><td class="num">'+p.owned_qty+'</td><td class="num">'+(p.price_eur!=null?eur(+p.price_eur):'—')+'</td><td class="num">'+(p.price_eur!=null?eur((+p.price_eur)*(+p.owned_qty)):'—')+'</td></tr>').join('')+'</table>';
+     prods.map(p=>'<tr><td>'+img(p.image_url)+'</td><td><b>'+esc(p.name)+'</b><div style="font-size:11px;color:var(--muted)">'+esc(p.language||'')+'</div></td><td>'+esc(PROD_CAT_LABELS[p.category]||p.category||'')+'</td><td class="num">'+p.owned_qty+'</td><td class="num">'+(p.price_eur!=null?eur(+p.price_eur):'—')+'</td><td class="num">'+(cardsMode.has(String(p.product_id))?'<span style="font-size:11px;color:var(--muted)">compté via ses cartes</span>':(p.price_eur!=null?eur((+p.price_eur)*(+p.owned_qty)):'—'))+'</td></tr>').join('')+'</table>';
   h+='<p style="font-size:11px;color:var(--muted);margin-top:16px">Valeurs indicatives établies à partir des ventes récentes constatées (eBay, PriceCharting, Cardrush, CardTrader), à la date du document. Les cartes gradées sont valorisées selon leur société de gradation et leur note.</p></div>';
   stage.innerHTML=h;
 }
