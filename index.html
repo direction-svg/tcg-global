@@ -3394,7 +3394,7 @@ async function fetchAchats(){
   const stage=document.getElementById('stage'); stage.className=""; stage.innerHTML='<div class="loading">Chargement des achats…</div>';
   try{
     const [ra,rp,rc,rs]=await Promise.all([
-      fetch(SB+'/rest/v1/app_purchases?select=id,purchase_date,seller,item_name,reference,quantity,ptype,grade,cert_number,ordered,received,currency,amount_origin,amount_eur,category,note,needs_id,printing_id,platform,subtotal_eur,market_eur_at_buy,needs_review&order=purchase_date.desc&limit=1000',{headers:{apikey:ANON,Authorization:"Bearer "+ANON}}),
+      fetch(SB+'/rest/v1/app_purchases?select=id,purchase_date,seller,item_name,reference,quantity,ptype,grade,cert_number,ordered,received,currency,amount_origin,amount_eur,category,note,needs_id,printing_id,platform,subtotal_eur,market_eur_at_buy,needs_review,collection_item_id&order=purchase_date.desc&limit=1000',{headers:{apikey:ANON,Authorization:"Bearer "+ANON}}),
       fetch(SB+'/rest/v1/app_portfolio_value?select=*',{headers:{apikey:ANON,Authorization:"Bearer "+ANON}}),
       fetch(SB+'/rest/v1/app_collection_v2_mat?select=acquired_date,acquired_price,market_value_eur&acquired_price=not.is.null&acquired_date=not.is.null&limit=3000',{headers:{apikey:ANON,Authorization:"Bearer "+ANON}}),
       fetch(SB+'/rest/v1/app_seller_stats?select=*',{headers:{apikey:ANON,Authorization:"Bearer "+ANON}})
@@ -3414,7 +3414,22 @@ function isRecu(v){ v=String(v||'').toLowerCase(); return v==='oui'||v==='recue'
 async function toggleReceived(id){
   const a=ACHATS.find(x=>String(x.id)===String(id)); if(!a) return;
   const nv=isRecu(a.received)?'Non':'Oui'; a.received=nv; renderAchats();
-  try{ await fetch(SB+'/rest/v1/rpc/set_purchase_received',{method:'POST',headers:{apikey:ANON,Authorization:'Bearer '+ANON,'Content-Type':'application/json'},body:JSON.stringify({p_id:id,p_val:nv})}); }catch(e){}
+  try{
+    if(nv==='Oui'){
+      /* b178 : réception en un geste — la carte entre dans la collection avec son prix payé (et sa note si gradée) */
+      const r=await fetch(SB+'/rest/v1/rpc/receive_purchase',{method:'POST',headers:{apikey:ANON,Authorization:'Bearer '+ANON,'Content-Type':'application/json'},body:JSON.stringify({p_id:id})});
+      const j=await r.json(); achatToast((j&&j.msg)||'Reçu', j&&j.status==='added');
+      if(j&&j.status==='added'){ try{ localStorage.removeItem(COLL_CACHE_KEY); }catch(e){} if(typeof DATALOADED!=='undefined') DATALOADED=false; }
+    } else {
+      await fetch(SB+'/rest/v1/rpc/set_purchase_received',{method:'POST',headers:{apikey:ANON,Authorization:'Bearer '+ANON,'Content-Type':'application/json'},body:JSON.stringify({p_id:id,p_val:nv})});
+      if(a.collection_item_id) achatToast('Remis en « non reçu » — la carte reste dans ta collection (retire-la depuis sa fiche si besoin)', false);
+    }
+  }catch(e){ achatToast('Erreur réseau — réessaie', false); }
+}
+function achatToast(msg, good){
+  let t=document.getElementById('achatToast'); if(!t){ t=document.createElement('div'); t.id='achatToast'; t.style.cssText='position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:9999;max-width:92vw;padding:11px 16px;border-radius:12px;font:700 13.5px system-ui;box-shadow:0 8px 24px rgba(0,0,0,.3);transition:opacity .3s'; document.body.appendChild(t); }
+  t.style.background=good?'#047857':'#1f2937'; t.style.color='#fff'; t.textContent=msg; t.style.opacity='1';
+  clearTimeout(t._h); t._h=setTimeout(()=>{ t.style.opacity='0'; },4200);
 }
 async function validateCard(id){
   const a=ACHATS.find(x=>String(x.id)===String(id)); if(!a) return;
@@ -4502,7 +4517,7 @@ async function homeBriefing(){
   }catch(e){ box.innerHTML='<div class="txt" style="color:var(--muted);font-size:13px">Erreur, réessaie.</div><button class="hbriefbtn" onclick="homeBriefing()">Réessayer</button>'; }
 }
 document.getElementById('modeSeg').addEventListener('click',e=>{const b=e.target.closest('button'); if(b) setMode(b.dataset.m);});
-const APP_VERSION='Version b177 · 29/11 — Achats : plus-value globale réparée ; Catalyseurs, Portefeuille, JP vs EN réparés ; alerte colis en retard.';
+const APP_VERSION='Version b178 · 29/11 — Réception en un geste : un achat marqué reçu entre dans la collection avec son prix payé.';
 { const nv=document.getElementById('navVersion'); if(nv) nv.textContent=APP_VERSION; }
 /* b165 : région (#mktSeg) déplacée dans le tiroir, boutons câblés en onclick inline (setMarket) — plus de délégation ici */
 const CATARRS=["catColors","catCats","catRarities","catTreats","catProvs","catEvents","catTiers","catRegions","catFinish","catSets"];
