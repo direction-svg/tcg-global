@@ -7,6 +7,14 @@
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
 <title>BOUNTY — Ma collection One Piece</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="BOUNTY">
+<meta name="theme-color" content="#0e1118">
+<script>if('serviceWorker' in navigator){ window.addEventListener('load',function(){ navigator.serviceWorker.register('sw.js').catch(function(){}); }); }</script>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Sora:wght@400;500;600;700;800&family=Cormorant+Garamond:ital,wght@1,500&display=swap');
 :root{
@@ -1041,6 +1049,7 @@ body{-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
     <div id="dsrc" class="dprices"></div>
     <div id="dladder"></div>
     <div id="dprints"></div>
+    <div id="dExtra"></div>
   </div>
 </div>
 
@@ -1052,6 +1061,7 @@ body{-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
     <div id="cdbody"></div>
     <div id="cdprice" class="dprices"></div>
     <div id="cdprints"></div>
+    <div id="cdExtra"></div>
   </div>
 </div>
 
@@ -1976,7 +1986,7 @@ function apply(){
     a=a.filter(c=>{
       const hay=[c.card_name,c.card_number,c.variant,c.variant_label,c.set_code,c.set_name,c.rarity,
         c.language,c.origin,c.category,c.treatment_family_v2,c.provenance_family_live,c.event_family,
-        c.event_tier,c.event_circuit,c.distribution_region,c.printed_language,c.grading_company,c.cert_number,
+        c.event_tier,c.event_circuit,c.distribution_region,c.printed_language,c.grading_company,c.cert_number,(LOCS&&LOCS[c.item_id])||'',
         Array.isArray(c.treatment_tags)?c.treatment_tags.join(' '):'',Array.isArray(c.finish_tags)?c.finish_tags.join(' '):'']
         .map(v=>String(v==null?'':v)).join(' ').toLowerCase();
       return toks.every(t=>hay.includes(t));
@@ -3489,6 +3499,7 @@ async function renderInventaire(){
     '.inv table{width:100%;border-collapse:collapse;font-size:12px}.inv th,.inv td{border-bottom:1px solid var(--line);padding:6px 5px;text-align:left;vertical-align:middle}.inv th{font-size:10.5px;text-transform:uppercase;letter-spacing:.4px;color:var(--muted)}.inv .num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}</style>';
   h+='<div class="inv" style="max-width:900px;margin:0 auto">';
   h+='<div class="inv-noprint" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px"><button onclick="window.print()" style="padding:9px 14px;border-radius:10px;border:none;background:var(--accent);color:#111;font-weight:900;cursor:pointer">🖨️ Imprimer / Enregistrer en PDF</button>'+
+     '<button onclick="exportCollCsv()" style="padding:9px 12px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font-weight:800;cursor:pointer">⬇ Collection (CSV)</button><button onclick="exportAchatsCsv()" style="padding:9px 12px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font-weight:800;cursor:pointer">⬇ Achats (CSV)</button>'+
      '<span style="font-size:12px;color:var(--muted)">Détail des cartes à partir de</span><select onchange="INV_MIN=+this.value;renderInventaire()" style="padding:6px;border-radius:8px;background:var(--bg);color:var(--ink);border:1px solid var(--line)">'+[0,10,20,50,100].map(v=>'<option value="'+v+'"'+(v===INV_MIN?' selected':'')+'>'+v+' €</option>').join('')+'</select><span style="font-size:12px;color:var(--muted)">(les gradées sont toujours détaillées)</span></div>';
   h+='<h2 style="margin:0 0 4px">Inventaire de collection — One Piece</h2><div style="font-size:12.5px;color:var(--muted)">Propriétaire : Christopher Chaudey · établi le '+today+' · valeurs de marché estimées (ventes récentes), en euros</div>';
   h+='<table style="margin:14px 0"><tr><th>Poste</th><th class="num">Quantité</th><th class="num">Valeur estimée</th></tr>'+
@@ -3504,6 +3515,61 @@ async function renderInventaire(){
   h+='<p style="font-size:11px;color:var(--muted);margin-top:16px">Valeurs indicatives établies à partir des ventes récentes constatées (eBay, PriceCharting, Cardrush, CardTrader), à la date du document. Les cartes gradées sont valorisées selon leur société de gradation et leur note.</p></div>';
   stage.innerHTML=h;
 }
+/* b184 : fiche carte — courbe de prix (30 j / 90 j / 1 an), liens d'achat, rangement (classeur / boîte / page). */
+let LOCS={}; let LOCS_LOADED=false;
+async function loadLocs(){ try{ const r=await fetch(SB+'/rest/v1/rpc/item_locations',{method:'POST',headers:{apikey:ANON,Authorization:'Bearer '+ANON,'Content-Type':'application/json'},body:'{}'}); const j=await r.json(); if(Array.isArray(j)){ LOCS={}; j.forEach(x=>LOCS[x.item_id]=x.storage_location); LOCS_LOADED=true; } }catch(e){} }
+setTimeout(loadLocs,3000);
+let CX_RANGE=90;
+function cxBuyQuery(c){ return [c.card_number, (c.variant_label&&!/^(base|normal|foil)$/i.test(c.variant_label))?c.variant_label:'', c.is_graded?((c.grading_company||'PSA')+' '+String(c.grade||'').replace(/\.0$/,'')):''].filter(Boolean).join(' '); }
+async function cardExtra(c, boxId, owned){
+  const box=document.getElementById(boxId); if(!box||!c) return;
+  const tok=Math.random(); box.dataset.tok=tok;
+  const q=cxBuyQuery(c), qe=encodeURIComponent(q+(c.language==='JP'?' japanese':'')), qj=encodeURIComponent(q);
+  const a=(u,t)=>'<a href="'+u+'" target="_blank" rel="noopener" style="font:800 12px system-ui;padding:7px 10px;border-radius:9px;background:var(--chip);color:var(--ink);text-decoration:none">'+t+'</a>';
+  let loc='';
+  if(owned && c.item_id){ const cur=(LOCS&&LOCS[c.item_id])||''; const known=[...new Set(Object.values(LOCS||{}))].sort();
+    loc='<div style="margin-top:14px"><h4 style="margin:0 0 6px">📍 Rangement</h4><div style="display:flex;gap:6px"><input id="cxloc" list="cxlocs" value="'+esc(cur)+'" placeholder="ex. Classeur PSA · page 3, Boîte Manga…" style="flex:1;min-width:0;padding:9px 10px;border-radius:9px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font-size:13px">'+
+      '<datalist id="cxlocs">'+known.map(k=>'<option value="'+esc(k)+'">').join('')+'</datalist><button onclick="cxSaveLoc(\''+c.item_id+'\')" style="padding:9px 12px;border-radius:9px;border:none;background:var(--accent);color:#111;font-weight:800;cursor:pointer">OK</button></div>'+
+      '<div style="font-size:11px;color:var(--muted);margin-top:4px">Tape ce rangement dans la recherche de ta collection pour retrouver toutes les cartes qui y sont.</div></div>'; }
+  box.innerHTML='<div style="padding:4px 14px 18px">'+
+    '<div style="display:flex;justify-content:space-between;align-items:center;margin-top:10px"><h4 style="margin:0">📈 Évolution du prix'+(c.is_graded?' ('+esc((c.grading_company||'')+' '+String(c.grade||'').replace(/\.0$/,''))+')':'')+'</h4>'+
+    '<div>'+[30,90,365].map(d=>'<button onclick="CX_RANGE='+d+';cardExtra(window.__cxCard,\''+boxId+'\','+(owned?'true':'false')+')" style="font:800 11px system-ui;padding:4px 8px;margin-left:4px;border-radius:7px;border:1px solid var(--line);background:'+(CX_RANGE===d?'var(--accent)':'transparent')+';color:'+(CX_RANGE===d?'#111':'var(--ink)')+';cursor:pointer">'+(d===365?'1 an':d+' j')+'</button>').join('')+'</div></div>'+
+    '<div id="cxchart" style="margin-top:8px;font-size:12px;color:var(--muted)">Chargement…</div>'+
+    '<h4 style="margin:14px 0 6px">🛒 Où l\'acheter</h4><div style="display:flex;gap:6px;flex-wrap:wrap">'+
+      a('https://www.ebay.com/sch/i.html?_nkw='+qe+'&_sop=15','eBay')+a('https://jp.mercari.com/search?keyword='+qj+'&status=on_sale','Mercari JP')+a('https://www.cardrush-op.jp/product-list?keyword='+encodeURIComponent(c.card_number||''),'Cardrush')+a('https://snkrdunk.com/en/search?keywords='+qj,'Snkrdunk')+a('https://www.ebay.com/sch/i.html?_nkw='+qe+'&LH_Sold=1&LH_Complete=1&_sop=13','Ventes eBay')+
+    '</div>'+loc+'</div>';
+  window.__cxCard=c;
+  if(!c.printing_id){ const el=document.getElementById('cxchart'); if(el) el.textContent='Pas d\'historique pour cette fiche.'; return; }
+  let rows=[]; try{ const r=await fetch(SB+'/rest/v1/rpc/card_price_history',{method:'POST',headers:{apikey:ANON,Authorization:'Bearer '+ANON,'Content-Type':'application/json'},body:JSON.stringify({p_printing:c.printing_id,p_days:CX_RANGE,p_company:c.is_graded?(c.grading_company||'PSA'):null,p_grade:c.is_graded?(c.grade!=null?+c.grade:null):null})}); rows=await r.json(); }catch(e){}
+  if(box.dataset.tok!=String(tok)) return;
+  const el=box.querySelector('#cxchart'); if(!el) return;
+  if(!Array.isArray(rows)||!rows.length){ el.textContent='Pas encore d\'historique de prix sur cette période.'; return; }
+  const bySer={}; rows.forEach(x=>{ (bySer[x.series]=bySer[x.series]||[]).push({d:Date.parse(x.day),p:+x.price_eur}); });
+  const sers=Object.keys(bySer).sort((x,y)=>bySer[y].length-bySer[x].length).slice(0,3);
+  const all=sers.flatMap(k=>bySer[k]); const d0=Math.min(...all.map(p=>p.d)), d1=Math.max(...all.map(p=>p.d)); let p0=Math.min(...all.map(p=>p.p)), p1=Math.max(...all.map(p=>p.p)); if(p1===p0){ p1+=1; p0=Math.max(0,p0-1); }
+  const W=320,H=120,L=4,R=4,T=8,B=16; const X=d=>L+(d1===d0?0.5:(d-d0)/(d1-d0))*(W-L-R), Y=p=>T+(1-(p-p0)/(p1-p0))*(H-T-B);
+  const cols=['#D8B45A','#8FA6FF','#10B981'];
+  const lab=k=>k.replace('PRICECHARTING','PriceCharting').replace('CARDRUSH','Cardrush').replace('TCGPLAYER','TCGplayer').replace('CARDTRADER','CardTrader').replace('MANUAL','Saisie/eBay').replace(/ JP\b/,' (JP)').replace(/ EU\b/,' (EU)').replace(/ US\b/,' (US)');
+  const svg='<svg viewBox="0 0 '+W+' '+H+'" style="width:100%;height:auto;display:block">'+
+    '<text x="'+(W-R)+'" y="'+(T+4)+'" text-anchor="end" font-size="9" fill="currentColor" opacity=".55">'+eur0(p1)+'</text><text x="'+(W-R)+'" y="'+(H-B)+'" text-anchor="end" font-size="9" fill="currentColor" opacity=".55">'+eur0(p0)+'</text>'+
+    sers.map((k,i)=>{ const pts=bySer[k].sort((u,v)=>u.d-v.d); return pts.length>1?'<polyline fill="none" stroke="'+cols[i]+'" stroke-width="2" stroke-linejoin="round" points="'+pts.map(p=>X(p.d).toFixed(1)+','+Y(p.p).toFixed(1)).join(' ')+'"/>':'<circle cx="'+X(pts[0].d)+'" cy="'+Y(pts[0].p)+'" r="3" fill="'+cols[i]+'"/>'; }).join('')+
+    '<text x="'+L+'" y="'+(H-3)+'" font-size="9" fill="currentColor" opacity=".55">'+new Date(d0).toLocaleDateString('fr-FR',{day:'2-digit',month:'2-digit'})+'</text><text x="'+(W-R)+'" y="'+(H-3)+'" text-anchor="end" font-size="9" fill="currentColor" opacity=".55">'+new Date(d1).toLocaleDateString('fr-FR',{day:'2-digit',month:'2-digit'})+'</text></svg>';
+  const leg=sers.map((k,i)=>{ const pts=bySer[k]; const first=pts[0].p, last=pts[pts.length-1].p; const ch=first?Math.round((last-first)/first*100):0;
+    return '<div style="display:flex;justify-content:space-between;gap:8px;font-size:12px;color:var(--ink)"><span><span style="display:inline-block;width:9px;height:9px;border-radius:2px;background:'+cols[i]+';margin-right:6px"></span>'+esc(lab(k))+'</span><span style="font-variant-numeric:tabular-nums"><b>'+eur(last)+'</b> <span style="color:'+(ch>=0?'#10B981':'#F87171')+'">'+(ch>=0?'+':'')+ch+' %</span></span></div>'; }).join('');
+  el.innerHTML=svg+'<div style="display:flex;flex-direction:column;gap:3px;margin-top:6px">'+leg+'</div>';
+}
+async function cxSaveLoc(item){ const v=(document.getElementById('cxloc')||{}).value||''; try{ await fetch(SB+'/rest/v1/rpc/set_item_location',{method:'POST',headers:{apikey:ANON,Authorization:'Bearer '+ANON,'Content-Type':'application/json'},body:JSON.stringify({p_item:item,p_loc:v})}); if(v.trim()) LOCS[item]=v.trim(); else delete LOCS[item]; achatToast(v.trim()?'Rangement enregistré : '+v.trim():'Rangement effacé', true); }catch(e){ achatToast('Erreur réseau — réessaie', false); } }
+/* b184 : export CSV (collection et achats) */
+function csvDl(name, rows){ const cell=v=>{ let s=v==null?'':String(v); if(/[";\n]/.test(s)) s='"'+s.replace(/"/g,'""')+'"'; return s; };
+  const txt='\ufeff'+rows.map(r=>r.map(cell).join(';')).join('\n'); const b=new Blob([txt],{type:'text/csv;charset=utf-8'}); const u=URL.createObjectURL(b); const l=document.createElement('a'); l.href=u; l.download=name; document.body.appendChild(l); l.click(); setTimeout(()=>{ URL.revokeObjectURL(u); l.remove(); },500); }
+async function exportCollCsv(){ try{ await ensureCollLoaded(); }catch(e){} const all=(DATA||[]).concat(OTHER_ROWS||[]);
+  const rows=[['Jeu','Numéro','Nom','Variante','Set','Langue','Rareté','Gradée','Société','Note','Certificat','Quantité','Valeur unitaire €','Valeur totale €','Prix payé €','Acheté le','Vendeur','Rangement']];
+  all.forEach(c=>{ const u=+val(c)||0, q=c.quantity||1; rows.push([c.game||'ONE_PIECE',c.card_number,c.card_name,c.variant_label,c.set_name||c.set_code,c.language,c.rarity,c.is_graded?'oui':'non',c.grading_company||'',c.grade!=null?String(c.grade).replace('.',','):'',c.cert_number||'',q,String(u.toFixed(2)).replace('.',','),String((u*q).toFixed(2)).replace('.',','),c.acquired_price!=null?String(c.acquired_price).replace('.',','):'',c.acquired_date||'',c.acquired_from||'',(LOCS&&LOCS[c.item_id])||'']); });
+  csvDl('bounty-collection-'+new Date().toISOString().slice(0,10)+'.csv', rows); }
+async function exportAchatsCsv(){ let j=[]; try{ const r=await fetch(SB+'/rest/v1/app_purchases?select=purchase_date,seller,platform,item_name,category,quantity,grade,currency,amount_origin,amount_eur,received,needs_id&order=purchase_date.desc&limit=5000',{headers:{apikey:ANON,Authorization:'Bearer '+ANON}}); j=await r.json(); }catch(e){}
+  const rows=[['Date','Vendeur','Plateforme','Article','Catégorie','Quantité','Note','Devise','Montant devise','Montant €','Reçu','À identifier']];
+  (Array.isArray(j)?j:[]).forEach(x=>rows.push([x.purchase_date,x.seller,x.platform,x.item_name,x.category,x.quantity,x.grade,x.currency,x.amount_origin!=null?String(x.amount_origin).replace('.',','):'',x.amount_eur!=null?String(x.amount_eur).replace('.',','):'',x.received,x.needs_id?'oui':'non']));
+  csvDl('bounty-achats-'+new Date().toISOString().slice(0,10)+'.csv', rows); }
 function achatToast(msg, good){
   let t=document.getElementById('achatToast'); if(!t){ t=document.createElement('div'); t.id='achatToast'; t.style.cssText='position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:9999;max-width:92vw;padding:11px 16px;border-radius:12px;font:700 13.5px system-ui;box-shadow:0 8px 24px rgba(0,0,0,.3);transition:opacity .3s'; document.body.appendChild(t); }
   t.style.background=good?'#047857':'#1f2937'; t.style.color='#fff'; t.textContent=msg; t.style.opacity='1';
@@ -4642,7 +4708,7 @@ async function homeBriefing(){
   }catch(e){ box.innerHTML='<div class="txt" style="color:var(--muted);font-size:13px">Erreur, réessaie.</div><button class="hbriefbtn" onclick="homeBriefing()">Réessayer</button>'; }
 }
 document.getElementById('modeSeg').addEventListener('click',e=>{const b=e.target.closest('button'); if(b) setMode(b.dataset.m);});
-const APP_VERSION='Version b183 · 29/11 — Gradation « À envoyer » réparée (cotes et confiance pré-calculées).';
+const APP_VERSION='Version b184 · 29/11 — Fiche carte : courbe de prix, liens d\'achat, rangement ; export CSV ; Couverture accélérée.';
 { const nv=document.getElementById('navVersion'); if(nv) nv.textContent=APP_VERSION; }
 /* b165 : région (#mktSeg) déplacée dans le tiroir, boutons câblés en onclick inline (setMarket) — plus de délégation ici */
 const CATARRS=["catColors","catCats","catRarities","catTreats","catProvs","catEvents","catTiers","catRegions","catFinish","catSets"];
@@ -5073,6 +5139,7 @@ function renderCatDetail(){
 }
 async function openCatDetail(c){
   if(!c) return;
+  try{ cardExtra(c,'cdExtra',false); }catch(e){}
   { const pcu=(c.is_graded||c.img_locked)?null:PCIMG[c.printing_id]; const eff=pcu||c.image_url; const vfy=c.img_verify&&!pcu&&!c.is_graded&&!c.img_locked; const cv=document.getElementById("cdvfy"); if(cv) cv.style.display=vfy?"grid":"none"; document.getElementById("cdimg").src=vfy?"":(eff||""); document.getElementById("cdimg").style.visibility=(!vfy&&eff)?"visible":"hidden"; }
   catDetailCard=c; catDetailTab="col";
   document.querySelectorAll('#cdtabs button').forEach(b=>b.classList.toggle('on',b.dataset.ct==='col'));
@@ -5970,7 +6037,7 @@ applyThemeIcon();
 let detailCard=null, detailTab="col";
 const LANG_LABELS={JP:"Japonais",EN:"Anglais",FR:"Français",CN:"Chinois"};
 function drow(k,v){ return v?('<div class="drow"><span class="k">'+k+'</span><span class="v">'+v+'</span></div>'):''; }
-function openDetail(c){ detailCard=c; detailTab="col"; const im=document.getElementById("dimg"); const vf=document.getElementById("dvfy"); const isV=VERIFY.has(c.item_id); if(vf) vf.style.display=isV?"inline-block":"none"; im.src=c.image_url||""; im.onerror=function(){this.style.visibility="hidden"}; im.style.visibility=c.image_url?"visible":"hidden"; document.querySelectorAll('.dtabs button').forEach(b=>b.classList.toggle('on',b.dataset.t==='col')); renderDetail(); document.getElementById("dprints").innerHTML=""; document.getElementById("dladder").innerHTML=""; document.getElementById("dsrc").innerHTML='<div class="pxhdr">Prix marché — toutes sources</div><div class="pxloading">…</div>'; document.getElementById("overlay").classList.remove("hidden");
+function openDetail(c){ try{ cardExtra(c,"dExtra",true); }catch(e){} detailCard=c; detailTab="col"; const im=document.getElementById("dimg"); const vf=document.getElementById("dvfy"); const isV=VERIFY.has(c.item_id); if(vf) vf.style.display=isV?"inline-block":"none"; im.src=c.image_url||""; im.onerror=function(){this.style.visibility="hidden"}; im.style.visibility=c.image_url?"visible":"hidden"; document.querySelectorAll('.dtabs button').forEach(b=>b.classList.toggle('on',b.dataset.t==='col')); renderDetail(); document.getElementById("dprints").innerHTML=""; document.getElementById("dladder").innerHTML=""; document.getElementById("dsrc").innerHTML='<div class="pxhdr">Prix marché — toutes sources</div><div class="pxloading">…</div>'; document.getElementById("overlay").classList.remove("hidden");
   { var dz=document.getElementById("dResolve");
     if(dz){ if(c.printing_id && typeof window.rcOpenByPrinting==='function' && c.game!=='NARUTO'){
       dz.innerHTML='<button data-openpid="'+esc(c.printing_id)+'" style="width:100%;border:1px solid var(--cv-gold,#c79b3b);background:rgba(199,155,59,.12);color:inherit;font-weight:800;font-size:13px;padding:9px;border-radius:9px;cursor:pointer">🛠️ Traiter / Corriger cette impression</button>';
@@ -8533,7 +8600,7 @@ const Fake = (function(){
     buy:[['buy','À acheter'],['cibler','Liste de souhaits'],['ecarts','JP vs EN'],['preachat','Avant d\'acheter']],
     grading:[['ops','À envoyer (potentiel PSA)'],['gradation','Envois & retours'],['gradeia','Analyse IA d\'une photo']],
     marche:[['int_move','Mouvements'],['int_new','Nouveautés & rares'],['premium','Premium & Grails'],['conviction','Portefeuille'],['risque','Risque'],['int_fam','Familles'],['ouvrir','Ouvrir ?']],
-    reglages:[['valider','À vérifier'],['inventaire','Inventaire assurance'],['couverture','Couverture'],['sante','Santé des données']]
+    reglages:[['valider','À vérifier'],['inventaire','Inventaire & export'],['couverture','Couverture'],['sante','Santé des données']]
   };
   var MODE_SPACE={home:'home'};
   Object.keys(SPACE_TABS).forEach(function(sp){ SPACE_TABS[sp].forEach(function(t){ MODE_SPACE[t[0]]=sp; }); });
@@ -8838,7 +8905,7 @@ const Fake = (function(){
   function pctCell(v,cls){ return v==null?'<td class="num pct na">—</td>':'<td class="num pct '+cls+'">'+v+'%</td>'; }
 
   function loadSummary(){
-    return cq("app_coverage_summary?select=*").then(function(rows){
+    return cq("app_coverage_summary_mat?select=*").then(function(rows){
       var order=["flagship","TR","SP","MANGA","serial","championship","world","regional","treasure_cup"];
       rows.sort(function(a,b){return order.indexOf(a.family)-order.indexOf(b.family);});
       var tb=document.getElementById("sumbody"); if(!tb)return; tb.innerHTML="";
@@ -8915,7 +8982,7 @@ const Fake = (function(){
       '<td><span class="st '+esc(g.indicative_status)+'">'+esc(g.indicative_status)+'</span></td></tr>';}).join("");
   }
   function loadGaps(){
-    return cq("app_coverage_gap?select=family,card_number,character,region,event_tier,event_name,verification_status,indicative_status&limit=2000").then(function(rows){
+    return cq("app_coverage_gap_mat?select=family,card_number,character,region,event_tier,event_name,verification_status,indicative_status&limit=2000").then(function(rows){
       GAPS=rows;
       ["fFam","fStatus","fq"].forEach(function(id){var e=document.getElementById(id); if(e && !e._covBound){e.addEventListener("input",renderGaps);e._covBound=true;}});
       renderGaps();
@@ -9018,7 +9085,7 @@ const Fake = (function(){
   }
   function loadRadar(){
     radarShowAll=false;
-    return cq("app_coverage_radar?select=reference_id,official_asset_code,family,card_number,character,region,radar_status,radar_priority,verification_status,source_level,printed_language,event_name,event_tier,serial_flag,n_sources,owned_any,catalogue_present,last_seen,radar_label,recommended_action&order=radar_priority.desc&limit=500").then(function(rows){
+    return cq("app_coverage_radar_mat?select=reference_id,official_asset_code,family,card_number,character,region,radar_status,radar_priority,verification_status,source_level,printed_language,event_name,event_tier,serial_flag,n_sources,owned_any,catalogue_present,last_seen,radar_label,recommended_action&order=radar_priority.desc&limit=500").then(function(rows){
       RADAR=Array.isArray(rows)?rows:[];
       var famSel=document.getElementById('rFam'), regSel=document.getElementById('rRegion');
       var fams={}, regs={};
