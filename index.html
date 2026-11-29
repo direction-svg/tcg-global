@@ -4102,7 +4102,7 @@ async function fetchProducts(){
   const lang=state.prodLang||'JP';
   try{
     const [r,ra]=await Promise.all([
-      fetch(SB+'/rest/v1/app_products?language=eq.'+lang+'&select=product_id,name,category,image_url,price_eur,owned_qty,set_code,sort_key,count_mode,prod_item_id&order=sort_key.asc.nullslast,name.asc',{headers:{apikey:ANON,Authorization:"Bearer "+ANON}}),
+      fetch(SB+'/rest/v1/app_products?language=eq.'+lang+'&select=product_id,name,category,image_url,price_eur,owned_qty,set_code,sort_key,sort_date,count_mode,prod_item_id&order=sort_key.asc.nullslast,name.asc',{headers:{apikey:ANON,Authorization:"Bearer "+ANON}}),
       fetch(SB+'/rest/v1/app_product_arb_mv?select=product_id,prod_item_id,box_value,cards_value,resolved_mode,count_mode,n_mapped,n_content',{headers:{apikey:ANON,Authorization:"Bearer "+ANON}})
     ]);
     let rows=await r.json(); if(!Array.isArray(rows))rows=[];
@@ -4110,6 +4110,45 @@ async function fetchProducts(){
     if(state.mode!=='products') return;
     PRODROWS=rows; prodSyncArb(); renderProducts(rows,lang);
   }catch(e){ stage.innerHTML='<div class="empty">Erreur de chargement des produits.</div>'; }
+}
+/* b180 : « Ce qu'il me reste à acheter » — par catégorie que tu collectionnes (au moins 1 produit possédé),
+   les produits pas encore possédés, nouveautés et sorties à venir en premier ; liens de recherche + « Acheté ». */
+const PROD_BUY_CATS=["BOOSTER_BOX","PREMIUM_BOOSTER","CARD_COLLECTION_SET","GIFT_COLLECTION","PROMO_PACK"];
+let PRODBUYOPEN={};
+function prodBuyQuery(r){ return String(r.name||'').replace(/\s+—\s+.*$/,'').replace(/\(JP\)/i,'').replace(/\(#\d+\)/,'').trim(); }
+function prodToBuyHtml(rows){
+  const now=Date.now(), recent=now-365*864e5;
+  const owned=new Set(rows.filter(r=>r.owned_qty>0).map(r=>r.category));
+  const cats=PROD_BUY_CATS.filter(c=>owned.has(c));
+  if(!cats.length) return '';
+  let total=0, totalNew=0, totalEur=0; const blocks=[];
+  cats.forEach(cat=>{
+    const miss=rows.filter(r=>r.category===cat && !(r.owned_qty>0)).sort((a,b)=>String(b.sort_date||'').localeCompare(String(a.sort_date||'')));
+    if(!miss.length) return;
+    const isNew=r=>r.sort_date&&Date.parse(r.sort_date)>=recent;
+    const news=miss.filter(isNew), olds=miss.filter(r=>!isNew(r));
+    total+=miss.length; totalNew+=news.length; news.forEach(r=>{ if(r.price_eur) totalEur+=+r.price_eur; });
+    const line=r=>{ const idx=rows.indexOf(r); const q=encodeURIComponent(prodBuyQuery(r)); const qe=encodeURIComponent(prodBuyQuery(r)+' japanese sealed');
+      const d=r.sort_date?Date.parse(r.sort_date):null; const fut=d&&d>now;
+      const tag=d?('<span style="font:800 10px system-ui;padding:1px 6px;border-radius:6px;'+(fut?'background:rgba(110,139,255,.16);color:#8FA6FF':'background:rgba(16,185,129,.14);color:#10B981')+'">'+(fut?'sort le ':'sorti le ')+new Date(d).toLocaleDateString('fr-FR',{day:'2-digit',month:'2-digit',year:'2-digit'})+'</span>'):'';
+      const a=(u,t)=>'<a href="'+u+'" target="_blank" rel="noopener" style="font:800 11px system-ui;padding:4px 8px;border-radius:7px;background:var(--chip);color:var(--ink);text-decoration:none">'+t+'</a>';
+      return '<div style="display:flex;gap:9px;align-items:center;padding:8px 0;border-top:1px solid var(--line)">'+
+        '<div style="width:34px;height:34px;flex:0 0 34px;border-radius:7px;overflow:hidden;background:var(--chip);display:flex;align-items:center;justify-content:center">'+(r.image_url?'<img referrerpolicy="no-referrer" src="'+esc(r.image_url)+'" style="width:100%;height:100%;object-fit:cover" onerror="this.parentNode.textContent=\'📦\'">':'📦')+'</div>'+
+        '<div style="flex:1;min-width:0"><div style="font-weight:800;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(r.name)+'</div>'+
+        '<div style="display:flex;gap:6px;align-items:center;margin-top:3px;flex-wrap:wrap">'+tag+'<span style="font:800 12px ui-monospace,monospace">'+(r.price_eur!=null?eur(+r.price_eur):'<span style="color:var(--muted)">prix à venir</span>')+'</span></div>'+
+        '<div style="display:flex;gap:5px;margin-top:6px;flex-wrap:wrap">'+a('https://www.ebay.com/sch/i.html?_nkw='+qe+'&_sop=15','eBay')+a('https://jp.mercari.com/search?keyword='+q+'&status=on_sale','Mercari')+a('https://www.cardrush-op.jp/product-list?keyword='+q,'Cardrush')+
+        '<button onclick="prodAdd('+idx+')" style="font:800 11px system-ui;padding:4px 8px;border-radius:7px;border:none;background:rgba(15,157,107,.15);color:var(--pos);cursor:pointer">✓ Acheté</button></div></div></div>'; };
+    const open=!!PRODBUYOPEN[cat];
+    blocks.push('<div style="margin-top:10px"><div style="display:flex;justify-content:space-between;align-items:baseline"><b style="font-size:13px">'+(PROD_CAT_LABELS[cat]||cat)+'</b><span style="font-size:11.5px;color:var(--muted)">'+news.length+' nouveauté'+(news.length>1?'s':'')+' · '+miss.length+' manquant'+(miss.length>1?'s':'')+'</span></div>'+
+      (news.length?news.map(line).join(''):'<div style="font-size:12px;color:var(--muted);padding:6px 0">Aucune nouveauté manquante.</div>')+
+      (olds.length?('<button onclick="PRODBUYOPEN[\''+cat+'\']=!PRODBUYOPEN[\''+cat+'\'];renderProducts(PRODROWS,state.prodLang||\'JP\')" style="margin-top:4px;font:800 11.5px system-ui;background:none;border:none;color:var(--accent);cursor:pointer;padding:4px 0">'+(open?'Masquer':'Voir')+' les '+olds.length+' plus ancien'+(olds.length>1?'s':'')+'</button>'+(open?olds.map(line).join(''):'')):'')+
+      '</div>');
+  });
+  if(!blocks.length) return '';
+  return '<details open style="background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:11px 13px;margin:2px 0 12px">'+
+    '<summary style="cursor:pointer;list-style:revert;font-weight:900;font-size:14px">🛒 Ce qu\'il me reste à acheter <span style="font-weight:700;font-size:12px;color:var(--muted)">· '+totalNew+' nouveauté'+(totalNew>1?'s':'')+(totalEur?' ≈ '+eur0(totalEur):'')+' · '+total+' manquants au total</span></summary>'+
+    '<div style="font-size:11.5px;color:var(--muted);margin-top:6px">Les catégories que tu collectionnes. Nouveautés = sorties depuis 12 mois et à venir. « ✓ Acheté » l\'ajoute à tes scellés.</div>'+
+    blocks.join('')+'</details>';
 }
 /* b179 : la valeur « boîte » vient d'un pré-calcul (app_product_arb_mv) qui peut dater de quelques heures :
    on la recalcule ici avec la quantité et le prix en direct, pour qu'un +/− se voie tout de suite. */
@@ -4123,6 +4162,7 @@ function renderProducts(rows,lang){
   const langChips=SET_LANGS.map(([c,l])=>'<div class="chip'+(c===lang?' on':'')+'" onclick="setProdLang(\''+c+'\')">'+(FLAG[c]||'')+' '+l+'</div>').join('');
   let h='<div class="setlangrow">'+langChips+'</div>';
   h+='<div class="sethead"><span>Mes produits scellés</span><span class="pct">'+ownN+' produit'+(ownN>1?'s':'')+' · '+eur0(valProd)+' en scellé</span></div>';
+  h+=prodToBuyHtml(rows);
   if(lang==='JP'){
     h+='<div style="background:var(--panel);border:1px solid var(--line);border-radius:11px;padding:10px 12px;margin:2px 0 12px;font-size:11.5px;line-height:1.5;color:var(--mut)">'+
        '<b style="color:var(--ink)">Arbitrage anti-doublon (meilleure valo).</b> Pour chaque produit, on compare le <b>prix de la boîte scellée</b> et la valeur de <b>ses cartes</b> (retrouvées dans ta collection par n° de carte) et on garde <b>le plus élevé</b>, jamais les deux — fini le doublon. En <b>📦 Produit</b>, ses cartes sont retirées du total collection ; en <b>🃏 Cartes</b>, la boîte n\'est pas comptée. <b>Auto</b> choisit le max. '+
@@ -4523,7 +4563,7 @@ async function homeBriefing(){
   }catch(e){ box.innerHTML='<div class="txt" style="color:var(--muted);font-size:13px">Erreur, réessaie.</div><button class="hbriefbtn" onclick="homeBriefing()">Réessayer</button>'; }
 }
 document.getElementById('modeSeg').addEventListener('click',e=>{const b=e.target.closest('button'); if(b) setMode(b.dataset.m);});
-const APP_VERSION='Version b179 · 29/11 — Scellés : un +/− de quantité met à jour la valeur tout de suite.';
+const APP_VERSION='Version b180 · 29/11 — Scellés : « Ce qu\'il me reste à acheter » par catégorie (nouveautés en tête, liens eBay / Mercari / Cardrush).';
 { const nv=document.getElementById('navVersion'); if(nv) nv.textContent=APP_VERSION; }
 /* b165 : région (#mktSeg) déplacée dans le tiroir, boutons câblés en onclick inline (setMarket) — plus de délégation ici */
 const CATARRS=["catColors","catCats","catRarities","catTreats","catProvs","catEvents","catTiers","catRegions","catFinish","catSets"];
