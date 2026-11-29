@@ -3395,7 +3395,7 @@ async function fetchAchats(){
   try{
     const [ra,rp,rc,rs]=await Promise.all([
       fetch(SB+'/rest/v1/app_purchases?select=id,purchase_date,seller,item_name,reference,quantity,ptype,grade,cert_number,ordered,received,currency,amount_origin,amount_eur,category,note,needs_id,printing_id,platform,subtotal_eur,market_eur_at_buy,needs_review,collection_item_id&order=purchase_date.desc&limit=1000',{headers:{apikey:ANON,Authorization:"Bearer "+ANON}}),
-      fetch(SB+'/rest/v1/app_portfolio_value?select=*',{headers:{apikey:ANON,Authorization:"Bearer "+ANON}}),
+      Promise.resolve({json:async()=>[]}), /* b183 : app_portfolio_value n'existe plus — plus-value calculée dans l'app */
       fetch(SB+'/rest/v1/app_collection_v2_mat?select=acquired_date,acquired_price,market_value_eur&acquired_price=not.is.null&acquired_date=not.is.null&limit=3000',{headers:{apikey:ANON,Authorization:"Bearer "+ANON}}),
       fetch(SB+'/rest/v1/app_seller_stats?select=*',{headers:{apikey:ANON,Authorization:"Bearer "+ANON}})
     ]);
@@ -4642,7 +4642,7 @@ async function homeBriefing(){
   }catch(e){ box.innerHTML='<div class="txt" style="color:var(--muted);font-size:13px">Erreur, réessaie.</div><button class="hbriefbtn" onclick="homeBriefing()">Réessayer</button>'; }
 }
 document.getElementById('modeSeg').addEventListener('click',e=>{const b=e.target.closest('button'); if(b) setMode(b.dataset.m);});
-const APP_VERSION='Version b182 · 29/11 — Réglages : inventaire pour l\'assurance (imprimable en PDF).';
+const APP_VERSION='Version b183 · 29/11 — Gradation « À envoyer » réparée (données pré-calculées).';
 { const nv=document.getElementById('navVersion'); if(nv) nv.textContent=APP_VERSION; }
 /* b165 : région (#mktSeg) déplacée dans le tiroir, boutons câblés en onclick inline (setMarket) — plus de délégation ici */
 const CATARRS=["catColors","catCats","catRarities","catTreats","catProvs","catEvents","catTiers","catRegions","catFinish","catSets"];
@@ -4910,8 +4910,8 @@ async function fetchOps(){
   stage.innerHTML='<div class="loading">L\'agent cherche des opportunités…</div>';
   if(!orientLoaded) await loadOrient();
   let owned=[], buy=[];
-  try{ const r=await fetch(SB+'/rest/v1/app_op_grading_owned?select=printing_id,card_number,language,name,image_url,variant_label,rarity,origin,raw,g10,fee,breakeven_p10,upside_if_10,upside_total,qty,score&order=upside_if_10.desc&limit=80',{headers:{apikey:ANON,Authorization:"Bearer "+ANON}}); owned=await r.json(); if(!Array.isArray(owned))owned=[]; }catch(e){ owned=[]; }
-  try{ const r=await fetch(SB+'/rest/v1/app_op_grading?select=printing_id,card_number,language,name,image_url,variant_label,rarity,origin,raw,g10,fee,breakeven_p10,upside_if_10,score&order=score.desc&limit=300',{headers:{apikey:ANON,Authorization:"Bearer "+ANON}}); buy=await r.json(); if(!Array.isArray(buy))buy=[]; }catch(e){ buy=[]; }
+  try{ const r=await fetch(SB+'/rest/v1/app_op_grading_owned_mat?select=printing_id,card_number,language,name,image_url,variant_label,rarity,origin,raw,g10,fee,breakeven_p10,upside_if_10,upside_total,qty,score&order=upside_if_10.desc&limit=80',{headers:{apikey:ANON,Authorization:"Bearer "+ANON}}); owned=await r.json(); if(!Array.isArray(owned))owned=[]; }catch(e){ owned=[]; }
+  try{ const r=await fetch(SB+'/rest/v1/app_op_grading_mat?select=printing_id,card_number,language,name,image_url,variant_label,rarity,origin,raw,g10,fee,breakeven_p10,upside_if_10,score&order=score.desc&limit=300',{headers:{apikey:ANON,Authorization:"Bearer "+ANON}}); buy=await r.json(); if(!Array.isArray(buy))buy=[]; }catch(e){ buy=[]; }
   await attachOpMarket(owned); await attachOpMarket(buy);
   await attachOpConf(owned); await attachOpConf(buy);
   if(state.mode!=="ops") return;
