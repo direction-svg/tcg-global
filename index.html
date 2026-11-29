@@ -4642,7 +4642,7 @@ async function homeBriefing(){
   }catch(e){ box.innerHTML='<div class="txt" style="color:var(--muted);font-size:13px">Erreur, réessaie.</div><button class="hbriefbtn" onclick="homeBriefing()">Réessayer</button>'; }
 }
 document.getElementById('modeSeg').addEventListener('click',e=>{const b=e.target.closest('button'); if(b) setMode(b.dataset.m);});
-const APP_VERSION='Version b183 · 29/11 — Gradation « À envoyer » réparée (données pré-calculées).';
+const APP_VERSION='Version b183 · 29/11 — Gradation « À envoyer » réparée (cotes et confiance pré-calculées).';
 { const nv=document.getElementById('navVersion'); if(nv) nv.textContent=APP_VERSION; }
 /* b165 : région (#mktSeg) déplacée dans le tiroir, boutons câblés en onclick inline (setMarket) — plus de délégation ici */
 const CATARRS=["catColors","catCats","catRarities","catTreats","catProvs","catEvents","catTiers","catRegions","catFinish","catSets"];
@@ -4923,7 +4923,7 @@ async function attachOpMarket(rows){
   for(let i=0;i<pids.length;i+=200){
     const chunk=pids.slice(i,i+200);
     try{
-      const r=await fetch(SB+'/rest/v1/app_op_market?printing_id=in.('+chunk.join(',')+')&select=printing_id,jp_eur,eu_eur,us_eur',{headers:{apikey:ANON,Authorization:'Bearer '+ANON}});
+      const r=await fetch(SB+'/rest/v1/app_op_market_mat?printing_id=in.('+chunk.join(',')+')&select=printing_id,jp_eur,eu_eur,us_eur',{headers:{apikey:ANON,Authorization:'Bearer '+ANON}});
       const b=await r.json(); if(Array.isArray(b)){ const map={}; b.forEach(x=>map[x.printing_id]=x); rows.forEach(rw=>{ const mm=map[rw.printing_id]; if(mm){ rw.jp_eur=mm.jp_eur; rw.eu_eur=mm.eu_eur; rw.us_eur=mm.us_eur; } }); }
     }catch(e){}
   }
@@ -4934,7 +4934,7 @@ async function attachOpConf(rows){
   for(let i=0;i<pids.length;i+=200){
     const chunk=pids.slice(i,i+200);
     try{
-      const r=await fetch(SB+'/rest/v1/app_op_confidence?printing_id=in.('+chunk.join(',')+')&select=printing_id,raw_src,g10_src',{headers:{apikey:ANON,Authorization:'Bearer '+ANON}});
+      const r=await fetch(SB+'/rest/v1/app_op_confidence_mat?printing_id=in.('+chunk.join(',')+')&select=printing_id,raw_src,g10_src',{headers:{apikey:ANON,Authorization:'Bearer '+ANON}});
       const b=await r.json(); if(Array.isArray(b)){ const map={}; b.forEach(x=>map[x.printing_id]=x); rows.forEach(rw=>{ const mm=map[rw.printing_id]; if(mm){ rw.raw_src=mm.raw_src; rw.g10_src=mm.g10_src; } }); }
     }catch(e){}
   }
