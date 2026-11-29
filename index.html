@@ -2392,7 +2392,7 @@ async function fetchOuvrir(){
   const stage=document.getElementById('stage'); stage.className=''; stage.innerHTML='<div class="loading">Analyse du scellé…</div>';
   try{
     const [rb,rp]=await Promise.all([
-      fetch(SB+'/rest/v1/app_sealed_bilan?select=*',{headers:{apikey:ANON,Authorization:'Bearer '+ANON}}),
+      fetch(SB+'/rest/v1/app_sealed_bilan_mat?select=*',{headers:{apikey:ANON,Authorization:'Bearer '+ANON}}),
       fetch(SB+'/rest/v1/app_products?owned_qty=gt.0&category=in.(BOOSTER_BOX,PREMIUM_BOOSTER,CARD_COLLECTION_SET,PROMO_PACK,OTHER)&select=name,set_code,category,price_eur,owned_qty&order=price_eur.desc.nullslast',{headers:{apikey:ANON,Authorization:'Bearer '+ANON}})
     ]);
     let b=await rb.json(); SEALEDBILAN=(Array.isArray(b)&&b[0])?b[0]:null;
@@ -2583,7 +2583,7 @@ function convMomBar(p){ if(p==null) return 50; return 50+Math.max(-30,Math.min(3
 async function loadConvMap(force){
   if(CONVLOADED && !force) return;
   try{
-    const r=await fetch(SB+'/rest/v1/app_conviction_scored_v2?select=item_id,card_number,card_name,language,variant_label,image_url,rarity,quantity,market_value_eur,eu_offres,mom_pct,rar_score,liq_score,val_score,conviction,bucket&limit=5000',{headers:{apikey:ANON,Authorization:'Bearer '+ANON}});
+    const r=await fetch(SB+'/rest/v1/app_conviction_scored_v2_mat?select=item_id,card_number,card_name,language,variant_label,image_url,rarity,quantity,market_value_eur,eu_offres,mom_pct,rar_score,liq_score,val_score,conviction,bucket&limit=5000',{headers:{apikey:ANON,Authorization:'Bearer '+ANON}});
     let rows=await r.json(); CONV=Array.isArray(rows)?rows:[];
     CONVMAP={}; CONV.forEach(x=>{ CONVMAP[String(x.item_id)]=x; });
     CONVLOADED=true;
@@ -2686,7 +2686,7 @@ function setGapSort(v){ state.gapSort=v; renderGap(); }
 async function fetchGap(){
   const stage=document.getElementById('stage'); stage.className=''; stage.innerHTML='<div class="loading">Comparaison des marchés JP / EN…</div>';
   try{
-    const r=await fetch(SB+'/rest/v1/app_market_gap?select=*&limit=5000',{headers:{apikey:ANON,Authorization:'Bearer '+ANON}});
+    const r=await fetch(SB+'/rest/v1/app_market_gap_mat?select=*&limit=5000',{headers:{apikey:ANON,Authorization:'Bearer '+ANON}});
     let rows=await r.json(); GAP=Array.isArray(rows)?rows:[]; GAPLOADED=true;
   }catch(e){ GAP=[]; }
   if(state.mode!=='ecarts')return; renderGap();
@@ -2766,7 +2766,7 @@ function supOpen(id){ const c=(DATALOADED?DATA:[]).find(x=>String(x.item_id)===S
 async function fetchSupply(){
   const stage=document.getElementById('stage'); stage.className=''; stage.innerHTML='<div class="loading">Analyse de l\'offre (gelée / rééditée)…</div>';
   try{
-    const r=await fetch(SB+'/rest/v1/app_supply?select=*&limit=5000',{headers:{apikey:ANON,Authorization:'Bearer '+ANON}});
+    const r=await fetch(SB+'/rest/v1/app_supply_mat?select=*&limit=5000',{headers:{apikey:ANON,Authorization:'Bearer '+ANON}});
     let rows=await r.json(); SUP=Array.isArray(rows)?rows:[]; SUPLOADED=true;
   }catch(e){ SUP=[]; }
   if(state.mode!=='offre')return; renderSupply();
@@ -3396,7 +3396,7 @@ async function fetchAchats(){
     const [ra,rp,rc,rs]=await Promise.all([
       fetch(SB+'/rest/v1/app_purchases?select=id,purchase_date,seller,item_name,reference,quantity,ptype,grade,cert_number,ordered,received,currency,amount_origin,amount_eur,category,note,needs_id,printing_id,platform,subtotal_eur,market_eur_at_buy,needs_review&order=purchase_date.desc&limit=1000',{headers:{apikey:ANON,Authorization:"Bearer "+ANON}}),
       fetch(SB+'/rest/v1/app_portfolio_value?select=*',{headers:{apikey:ANON,Authorization:"Bearer "+ANON}}),
-      fetch(SB+'/rest/v1/app_collection?select=acquired_date,acquired_price,market_value_eur&acquired_price=not.is.null&acquired_date=not.is.null&limit=3000',{headers:{apikey:ANON,Authorization:"Bearer "+ANON}}),
+      fetch(SB+'/rest/v1/app_collection_v2_mat?select=acquired_date,acquired_price,market_value_eur&acquired_price=not.is.null&acquired_date=not.is.null&limit=3000',{headers:{apikey:ANON,Authorization:"Bearer "+ANON}}),
       fetch(SB+'/rest/v1/app_seller_stats?select=*',{headers:{apikey:ANON,Authorization:"Bearer "+ANON}})
     ]);
     let rows=await ra.json(); if(!Array.isArray(rows))rows=[];
@@ -4500,7 +4500,7 @@ async function homeBriefing(){
   }catch(e){ box.innerHTML='<div class="txt" style="color:var(--muted);font-size:13px">Erreur, réessaie.</div><button class="hbriefbtn" onclick="homeBriefing()">Réessayer</button>'; }
 }
 document.getElementById('modeSeg').addEventListener('click',e=>{const b=e.target.closest('button'); if(b) setMode(b.dataset.m);});
-const APP_VERSION='Version b175 · 29/11 — Cartes anciennes : un achat gradé en route est coté en gradé (ex. CGC 10), plus en brut.';
+const APP_VERSION='Version b176 · 29/11 — Catalyseurs, Portefeuille et JP vs EN réparés ; pages lentes accélérées ; alerte colis en retard.';
 { const nv=document.getElementById('navVersion'); if(nv) nv.textContent=APP_VERSION; }
 /* b165 : région (#mktSeg) déplacée dans le tiroir, boutons câblés en onclick inline (setMarket) — plus de délégation ici */
 const CATARRS=["catColors","catCats","catRarities","catTreats","catProvs","catEvents","catTiers","catRegions","catFinish","catSets"];
@@ -4517,7 +4517,7 @@ function catActiveCount(){ return state.catColors.length+state.catCats.length+st
 let CATFACETS={treat:{},prov:{},set:{},event:{},tier:{},region:{}};
 async function loadCatFacets(){
   try{
-    const r=await fetch(SB+"/rest/v1/app_catalog_facets?select=kind,fam,n",{headers:{apikey:ANON,Authorization:"Bearer "+ANON}});
+    const r=await fetch(SB+"/rest/v1/app_catalog_facets_mat?select=kind,fam,n",{headers:{apikey:ANON,Authorization:"Bearer "+ANON}});
     const rows=await r.json(); if(!Array.isArray(rows)) return;
     const t={},p={},se={},ev={},ti={},rg={}; rows.forEach(x=>{ if(x.kind==='treat')t[x.fam]=x.n; else if(x.kind==='prov')p[x.fam]=x.n; else if(x.kind==='set')se[x.fam]=x.n; else if(x.kind==='event')ev[x.fam]=x.n; else if(x.kind==='tier')ti[x.fam]=x.n; else if(x.kind==='region')rg[x.fam]=x.n; });
     CATFACETS={treat:t,prov:p,set:se,event:ev,tier:ti,region:rg};
@@ -8160,9 +8160,9 @@ const Fake = (function(){
     s.innerHTML='<div style="background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:11px 13px;margin-bottom:12px"><div style="font-weight:900;font-size:15px">✅ À valider</div><div style="font-size:12px;color:var(--muted);margin-top:4px">Les cartes de ta collection que la machine ne peut pas trancher seule. Corrige d\'un tap (code admin demandé une fois).</div></div><div id="validerBody"><div class="loading" style="padding:20px;color:var(--muted)">…</div></div>';
     var sel='select=printing_id,quantity,is_graded,grading_company,grade,variant_label,image_url,card_number,card_name,disp_price,disp_confidence,disp_status,graded_value_eur,graded_source,cert_statut,graded_raw';
     Promise.allSettled([
-      q('app_collection_v2',sel+'&is_graded=eq.true&graded_source=in.(GRADED_ESTIMATE,GRADED_PROXY,GRADE_PRICE_REVIEW)&order=graded_source&limit=200'),
-      q('app_collection_v2',sel+'&is_graded=eq.false&disp_status=in.(PRICE_REVIEW,PRICE_A_VERIFIER)&order=card_number&limit=200'),
-      q('app_collection_v2',sel+'&image_url=is.null&order=card_number&limit=200')
+      q('app_collection_v2_mat',sel+'&is_graded=eq.true&graded_source=in.(GRADED_ESTIMATE,GRADED_PROXY,GRADE_PRICE_REVIEW)&order=graded_source&limit=200'),
+      q('app_collection_v2_mat',sel+'&is_graded=eq.false&disp_status=in.(PRICE_REVIEW,PRICE_A_VERIFIER)&order=card_number&limit=200'),
+      q('app_collection_v2_mat',sel+'&image_url=is.null&order=card_number&limit=200')
     ]).then(function(res){
       var b=document.getElementById('validerBody'); if(!b)return;
       var graded=(res[0].value||[]), prices=(res[1].value||[]), imgs=(res[2].value||[]);
@@ -8302,6 +8302,8 @@ const Fake = (function(){
     if(!(Array.isArray(DATA)&&DATA.length)) setTimeout(hmTodo,700);
     var acts=[];
     if(HM.pur&&HM.pur.n>0) acts.push(hmAct(HM_IC.box,'rgba(216,180,90,.14)','var(--accent)',HM.pur.n+' achat'+(HM.pur.n>1?'s':'')+' en attente de réception',eur0(HM.pur.sum)+' payés'+(HM.pur.top?' · surtout '+E(HM.pur.top):''),'achats'));
+    if(HM.late&&HM.late.length){ var lv={}; HM.late.forEach(function(x){ var k=(x.seller||'?')+(x.platform?' · '+x.platform:''); lv[k]=(lv[k]||0)+1; }); var old=HM.late[0]; var d=Math.floor((Date.now()-Date.parse(old.purchase_date))/864e5);
+      acts.push(hmAct(HM_IC.warn,'rgba(239,68,68,.14)','#F87171',HM.late.length+' colis en retard (plus de 21 jours)','Le plus ancien : '+d+' jours · '+Object.keys(lv).slice(0,3).map(function(k){return E(k)+(lv[k]>1?' ×'+lv[k]:'');}).join(', ')+' — pense à ouvrir un litige à temps','achats')); }
     if(HM.grad&&HM.grad>0) acts.push(hmAct(HM_IC.slab,'rgba(110,139,255,.14)','#8FA6FF',HM.grad+' carte'+(HM.grad>1?'s':'')+' chez le gradeur','Suivi des envois et retours','gradation'));
     var drops=(Array.isArray(DATA)?DATA:[]).filter(function(c){ return c&&c.disp_var_7d!=null&&+c.disp_var_7d<=-15&&val(c)>=100; }).sort(function(a,b){return a.disp_var_7d-b.disp_var_7d;});
     if(drops.length) acts.push(hmAct(HM_IC.warn,'rgba(239,68,68,.14)','#F87171',drops.length+' cote'+(drops.length>1?'s':'')+' en forte baisse',drops.slice(0,2).map(function(c){return E(c.card_name||c.card_number)+' '+Math.round(c.disp_var_7d)+' %';}).join(', '),'valider'));
@@ -8351,7 +8353,7 @@ const Fake = (function(){
   }
   function hmLoad(){
     if(HM.snaps===null){ HM.snaps=[]; q('app_value_snapshot','select=day,total_eur&order=day.desc&limit=365').then(function(r){ HM.snaps=(Array.isArray(r)?r:[]).reverse(); hmHero(); }).catch(function(){}); }
-    q('app_purchases','select=seller,amount_eur&received=eq.Non&limit=1000').then(function(r){ r=Array.isArray(r)?r:[]; var by={},sum=0; r.forEach(function(x){ sum+=(+x.amount_eur||0); by[x.seller||'?']=(by[x.seller||'?']||0)+1; });
+    q('app_purchases','select=seller,amount_eur,purchase_date,platform,item_name&received=eq.Non&limit=1000').then(function(r){ r=Array.isArray(r)?r:[]; var by={},sum=0; var lim=Date.now()-21*864e5; HM.late=r.filter(function(x){ return x.purchase_date&&Date.parse(x.purchase_date)<lim; }).sort(function(a,b){return String(a.purchase_date).localeCompare(String(b.purchase_date));}); r.forEach(function(x){ sum+=(+x.amount_eur||0); by[x.seller||'?']=(by[x.seller||'?']||0)+1; });
       var top=Object.keys(by).sort(function(a,b){return by[b]-by[a];})[0]; HM.pur={n:r.length,sum:sum,top:top&&by[top]>1?top+' ('+by[top]+')':null}; hmTodo(); }).catch(function(){});
     q('app_grading','select=grading_status&grading_status=eq.submitted&limit=500').then(function(r){ HM.grad=Array.isArray(r)?r.length:0; hmTodo(); }).catch(function(){});
     var d=new Date().toISOString().slice(0,10);
