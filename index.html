@@ -4108,9 +4108,12 @@ async function fetchProducts(){
     let rows=await r.json(); if(!Array.isArray(rows))rows=[];
     let arb=await ra.json(); PRODARB={}; if(Array.isArray(arb)) arb.forEach(x=>{ PRODARB[String(x.product_id)]=x; });
     if(state.mode!=='products') return;
-    PRODROWS=rows; renderProducts(rows,lang);
+    PRODROWS=rows; prodSyncArb(); renderProducts(rows,lang);
   }catch(e){ stage.innerHTML='<div class="empty">Erreur de chargement des produits.</div>'; }
 }
+/* b179 : la valeur « boîte » vient d'un pré-calcul (app_product_arb_mv) qui peut dater de quelques heures :
+   on la recalcule ici avec la quantité et le prix en direct, pour qu'un +/− se voie tout de suite. */
+function prodSyncArb(){ (PRODROWS||[]).forEach(r=>{ const a=PRODARB[String(r.product_id)]; if(a){ a.quantity=r.owned_qty||0; a.box_value=(+r.price_eur||0)*(r.owned_qty||0); } }); }
 function renderProducts(rows,lang){
   const stage=document.getElementById('stage'); stage.className="";
   let valProd=0, valCards=0, ownN=0;
@@ -4165,17 +4168,20 @@ async function setProdMode(idx,mode){ const r=PRODROWS[idx]; const a=PRODARB[Str
 function setProdLang(l){ state.prodLang=l; fetchProducts(); }
 function prodAdd(idx){ const r=PRODROWS[idx]; if(!r) return;
   openBuySheet(r.product_id,r.name,async(price,from)=>{
-    try{ const res=await fetch(SB+'/rest/v1/rpc/add_product_to_collection',{method:'POST',headers:{apikey:ANON,Authorization:"Bearer "+ANON,"Content-Type":"application/json"},body:JSON.stringify({p_product:r.product_id,p_qty:1,p_price:price,p_from:from})}); const j=await res.json(); r.owned_qty=(Array.isArray(j)&&j[0])?j[0].res_quantity:((r.owned_qty||0)+1); renderProducts(PRODROWS,state.prodLang||'JP'); loadProductValue(); }
+    try{ const res=await fetch(SB+'/rest/v1/rpc/add_product_to_collection',{method:'POST',headers:{apikey:ANON,Authorization:"Bearer "+ANON,"Content-Type":"application/json"},body:JSON.stringify({p_product:r.product_id,p_qty:1,p_price:price,p_from:from})}); const j=await res.json(); r.owned_qty=(Array.isArray(j)&&j[0])?j[0].res_quantity:((r.owned_qty||0)+1); prodSyncArb(); renderProducts(PRODROWS,state.prodLang||'JP'); loadProductValue(); }
     catch(e){ alert("Erreur lors de l'ajout."); }
   });
 }
 async function prodRemove(idx){ const r=PRODROWS[idx]; if(!r) return;
-  try{ const res=await fetch(SB+'/rest/v1/rpc/remove_product_from_collection',{method:'POST',headers:{apikey:ANON,Authorization:"Bearer "+ANON,"Content-Type":"application/json"},body:JSON.stringify({p_product:r.product_id,p_qty:1})}); const j=await res.json(); r.owned_qty=(Array.isArray(j)&&j[0])?j[0].res_quantity:Math.max(0,(r.owned_qty||0)-1); renderProducts(PRODROWS,state.prodLang||'JP'); loadProductValue(); }
+  try{ const res=await fetch(SB+'/rest/v1/rpc/remove_product_from_collection',{method:'POST',headers:{apikey:ANON,Authorization:"Bearer "+ANON,"Content-Type":"application/json"},body:JSON.stringify({p_product:r.product_id,p_qty:1})}); const j=await res.json(); r.owned_qty=(Array.isArray(j)&&j[0])?j[0].res_quantity:Math.max(0,(r.owned_qty||0)-1); prodSyncArb(); renderProducts(PRODROWS,state.prodLang||'JP'); loadProductValue(); }
   catch(e){ alert("Erreur lors du retrait."); }
 }
 let PROD_EXCL=new Set(); // item_ids de cartes déjà représentées par un produit compté « scellé » → exclues du total collection (anti-doublon)
 async function loadProductValue(){
-  try{ const r=await fetch(SB+'/rest/v1/app_product_arb_mv?select=box_value,cards_value,resolved_mode,mapped_item_ids',{headers:{apikey:ANON,Authorization:"Bearer "+ANON}}); const j=await r.json();
+  try{ const [r,rl]=await Promise.all([fetch(SB+'/rest/v1/app_product_arb_mv?select=product_id,box_value,cards_value,resolved_mode,mapped_item_ids',{headers:{apikey:ANON,Authorization:"Bearer "+ANON}}),
+      fetch(SB+'/rest/v1/app_products?owned_qty=gt.0&select=product_id,owned_qty,price_eur&limit=1000',{headers:{apikey:ANON,Authorization:"Bearer "+ANON}})]); const j=await r.json();
+    let live=null; try{ const jl=await rl.json(); if(Array.isArray(jl)){ live={}; jl.forEach(x=>{ live[String(x.product_id)]=(+x.price_eur||0)*(+x.owned_qty||0); }); } }catch(e){}
+    if(live&&Array.isArray(j)) j.forEach(x=>{ x.box_value = live[String(x.product_id)]||0; });
     // Arbitrage : chaque produit compte soit comme boîte scellée (on exclut alors ses cartes de la collection), soit via ses cartes (on ne compte pas la boîte). Voir app_product_arb.
     PROD_VALUE=0; PROD_EXCL=new Set();
     if(Array.isArray(j)) j.forEach(x=>{ if(x.resolved_mode==='product'){ PROD_VALUE+=(+x.box_value||0); (x.mapped_item_ids||[]).forEach(id=>PROD_EXCL.add(String(id))); } });
@@ -4517,7 +4523,7 @@ async function homeBriefing(){
   }catch(e){ box.innerHTML='<div class="txt" style="color:var(--muted);font-size:13px">Erreur, réessaie.</div><button class="hbriefbtn" onclick="homeBriefing()">Réessayer</button>'; }
 }
 document.getElementById('modeSeg').addEventListener('click',e=>{const b=e.target.closest('button'); if(b) setMode(b.dataset.m);});
-const APP_VERSION='Version b178 · 29/11 — Réception en un geste : un achat marqué reçu entre dans la collection avec son prix payé.';
+const APP_VERSION='Version b179 · 29/11 — Scellés : un +/− de quantité met à jour la valeur tout de suite.';
 { const nv=document.getElementById('navVersion'); if(nv) nv.textContent=APP_VERSION; }
 /* b165 : région (#mktSeg) déplacée dans le tiroir, boutons câblés en onclick inline (setMarket) — plus de délégation ici */
 const CATARRS=["catColors","catCats","catRarities","catTreats","catProvs","catEvents","catTiers","catRegions","catFinish","catSets"];
