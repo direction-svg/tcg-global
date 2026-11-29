@@ -4500,7 +4500,7 @@ async function homeBriefing(){
   }catch(e){ box.innerHTML='<div class="txt" style="color:var(--muted);font-size:13px">Erreur, réessaie.</div><button class="hbriefbtn" onclick="homeBriefing()">Réessayer</button>'; }
 }
 document.getElementById('modeSeg').addEventListener('click',e=>{const b=e.target.closest('button'); if(b) setMode(b.dataset.m);});
-const APP_VERSION='Version b174 · 29/11 — Pages fusionnées (Acheter, Gradation, Marché, Nouveautés, Réglages) + ancien code retiré.';
+const APP_VERSION='Version b175 · 29/11 — Cartes anciennes : un achat gradé en route est coté en gradé (ex. CGC 10), plus en brut.';
 { const nv=document.getElementById('navVersion'); if(nv) nv.textContent=APP_VERSION; }
 /* b165 : région (#mktSeg) déplacée dans le tiroir, boutons câblés en onclick inline (setMarket) — plus de délégation ici */
 const CATARRS=["catColors","catCats","catRarities","catTreats","catProvs","catEvents","catTiers","catRegions","catFinish","catSets"];
@@ -7610,7 +7610,7 @@ const Fake = (function(){
   function vtNum(v){ return v==null||v===''?null:Number(v); }
   function vtPrice(c){ return vtNum(c.price_eur); }
   function vtQty(c){ var n=vtNum(c.quantity); return n&&n>0?n:0; }
-  function vtVal(c){ if(vtQty(c)>0 && c.value_eur!=null) return Number(c.value_eur); var p=vtPrice(c); if(p==null) return 0; return p*(vtQty(c)||1); }
+  function vtVal(c){ if(vtQty(c)>0 && c.value_eur!=null) return Number(c.value_eur); if(vtQty(c)===0 && c.route_value_eur!=null) return Number(c.route_value_eur); var p=vtPrice(c); if(p==null) return 0; return p*(vtQty(c)||1); }
   function vtGLabels(c){ var a=[]; if(c.graded_labels) a=a.concat(String(c.graded_labels).split(', ').map(function(x){return {t:x,route:false};})); if(c.route_grades) a=a.concat(String(c.route_grades).split(', ').map(function(x){return {t:x,route:true};})); return a; }
   function vtIsGraded(c){ return vtGLabels(c).length>0; }
   function vtCos(c){ return vtGLabels(c).map(function(g){ return String(g.t).split(' ')[0].toUpperCase(); }); }
@@ -7673,6 +7673,9 @@ const Fake = (function(){
       var main=(c.graded_value_eur!=null||rq>0)?'<span style="font:900 13px ui-monospace,monospace">'+eur(vtVal(c))+'</span>':'';
       return main+(pend?' <span style="font:800 10px ui-monospace,monospace;color:#d97706;border:1px solid #d97706;border-radius:5px;padding:1px 6px">COTE GRADÉE À CHIFFRER</span>':'')+
         (rq>0&&p!=null?'<span style="font-size:10.5px;color:var(--muted)"> dont brute '+eur(p)+(rq>1?' ×'+rq:'')+'</span>':'');
+    }
+    if(q===0 && c.route_value_eur!=null){ /* achat gradé en route : cote gradée (grader + note), pas la brute */
+      return '<span style="font:900 13px ui-monospace,monospace">'+eur(+c.route_value_eur)+'</span> <span style="font:800 10px ui-monospace,monospace;color:#8FA6FF">'+E(c.route_grades||'gradée')+'</span>'+(p!=null?'<span style="font-size:10.5px;color:var(--muted)"> · brute '+eur(p)+'</span>':'');
     }
     return p!=null?('<span style="font:900 13px ui-monospace,monospace">'+eur(p)+'</span>'+(q>1?'<span style="font-size:10.5px;color:var(--muted)"> ×'+q+' = '+eur(vtVal(c))+'</span>':'')):'<span style="font:800 10px ui-monospace,monospace;color:#d97706;border:1px solid #d97706;border-radius:5px;padding:1px 6px">À CHIFFRER</span>';
   }
