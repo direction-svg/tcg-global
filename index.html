@@ -1238,7 +1238,7 @@ body{-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
   <div class="fkcalib" id="fkCompare" onclick="Fake.openCompare()">&#127912; Comparer 2 dos c&ocirc;te-&agrave;-c&ocirc;te (vraie + suspecte)</div>
 </div>
 
-<button id="scanFab" class="scanfab hidden" aria-label="Scanner une carte">&#128247;</button>
+<button id="scanFab" class="scanfab" aria-label="Scanner une carte">&#128247;</button>
 
 <style>
 .authblock{margin-top:12px;border-top:1px solid var(--line,#e5e7eb);padding-top:10px}
@@ -2224,7 +2224,7 @@ function setMode(m){
   { const st=document.getElementById('stage'); if(st) st.scrollTop=0; }
   closeNav();
   if(m==='couverture'){
-    ['viewBtn','filterBtn','sortBtn','scanFab'].forEach(function(id){var e=document.getElementById(id); if(e) e.classList.add('hidden');});
+    ['viewBtn','filterBtn','sortBtn'].forEach(function(id){var e=document.getElementById(id); if(e) e.classList.add('hidden');});
     var _sr=document.querySelector('.search'); if(_sr) _sr.classList.add('hidden');
     var _cl=document.getElementById('catLangRow'); if(_cl) _cl.classList.add('hidden');
     var _cf=document.getElementById('catFilters'); if(_cf) _cf.classList.add('hidden');
@@ -2236,7 +2236,7 @@ function setMode(m){
     return;
   }
   if(m==='premium'){
-    ['viewBtn','filterBtn','sortBtn','scanFab'].forEach(function(id){var e=document.getElementById(id); if(e) e.classList.add('hidden');});
+    ['viewBtn','filterBtn','sortBtn'].forEach(function(id){var e=document.getElementById(id); if(e) e.classList.add('hidden');});
     var _sr=document.querySelector('.search'); if(_sr) _sr.classList.add('hidden');
     var _cl=document.getElementById('catLangRow'); if(_cl) _cl.classList.add('hidden');
     var _cf=document.getElementById('catFilters'); if(_cf) _cf.classList.add('hidden');
@@ -2248,7 +2248,7 @@ function setMode(m){
     return;
   }
   if(m && m.indexOf('int_')===0){
-    ['viewBtn','filterBtn','sortBtn','scanFab'].forEach(function(id){var e=document.getElementById(id); if(e) e.classList.add('hidden');});
+    ['viewBtn','filterBtn','sortBtn'].forEach(function(id){var e=document.getElementById(id); if(e) e.classList.add('hidden');});
     var _sr=document.querySelector('.search'); if(_sr) _sr.classList.add('hidden');
     var _cl=document.getElementById('catLangRow'); if(_cl) _cl.classList.add('hidden');
     var _cf=document.getElementById('catFilters'); if(_cf) _cf.classList.add('hidden');
@@ -2260,7 +2260,7 @@ function setMode(m){
   }
   if(m==='nouveautes'){
     if(typeof stopLive==='function') stopLive();
-    ['viewBtn','filterBtn','sortBtn','scanFab'].forEach(function(id){var e=document.getElementById(id); if(e) e.classList.add('hidden');});
+    ['viewBtn','filterBtn','sortBtn'].forEach(function(id){var e=document.getElementById(id); if(e) e.classList.add('hidden');});
     var _sr=document.querySelector('.search'); if(_sr) _sr.classList.add('hidden');
     var _cl=document.getElementById('catLangRow'); if(_cl) _cl.classList.add('hidden');
     var _cf=document.getElementById('catFilters'); if(_cf) _cf.classList.add('hidden');
@@ -2278,7 +2278,7 @@ function setMode(m){
   document.getElementById('filterBtn').classList.toggle('hidden',home||ops||sets||prods||live||ia||achats||grad||gradeia||preachat||sante||ouvrir||ventes||mouv||conv||ecarts||offre||agenda||risque||cibler||track||objectifs);
   document.getElementById('sortBtn').classList.toggle('hidden',home||ops||sets||prods||live||ia||achats||grad||gradeia||preachat||sante||ouvrir||ventes||mouv||conv||ecarts||offre||agenda||risque||cibler||track||objectifs);
   document.querySelector('.search').classList.toggle('hidden',home||sets||prods||live||ia||achats||grad||gradeia||preachat||sante||ouvrir||risque||objectifs);
-  document.getElementById('scanFab').classList.toggle('hidden',!(m==='collection'||m==='catalog'));
+  document.getElementById('scanFab').classList.remove('hidden');
   const vfr=document.getElementById('valFilterRow'); if(vfr){ if(m==='collection'){ vfr.style.display='block'; buildValRow(); } else { vfr.style.display='none'; } }
   // recherche : réinitialisée à chaque changement de page ; placeholder adapté
   state.pageQ=''; { const qi=document.getElementById('q'); if(qi){ if(m==='collection'){ state.q=''; qi.value=''; } else if(m!=='catalog'){ qi.value=''; } } }
@@ -4708,7 +4708,7 @@ async function homeBriefing(){
   }catch(e){ box.innerHTML='<div class="txt" style="color:var(--muted);font-size:13px">Erreur, réessaie.</div><button class="hbriefbtn" onclick="homeBriefing()">Réessayer</button>'; }
 }
 document.getElementById('modeSeg').addEventListener('click',e=>{const b=e.target.closest('button'); if(b) setMode(b.dataset.m);});
-const APP_VERSION='Version b184 · 29/11 — Fiche carte : courbe de prix, liens d\'achat, rangement ; export CSV ; Couverture accélérée.';
+const APP_VERSION='b185';
 { const nv=document.getElementById('navVersion'); if(nv) nv.textContent=APP_VERSION; }
 /* b165 : région (#mktSeg) déplacée dans le tiroir, boutons câblés en onclick inline (setMarket) — plus de délégation ici */
 const CATARRS=["catColors","catCats","catRarities","catTreats","catProvs","catEvents","catTiers","catRegions","catFinish","catSets"];
@@ -5906,7 +5906,10 @@ async function scanLookup(code, det){
   rows.sort((a,b)=> (scr(b)-scr(a)) || ((LO[a.language]??9)-(LO[b.language]??9)) || ((b.price_eur||0)-(a.price_eur||0)) );
   const top=rows[0]; window.__lastScanTop=top;
   const vh=(top&&top.price_eur!=null)?(' &middot; valeur &asymp; <b>'+eur0(top.price_eur)+'</b>'):'';
-  setScanStatus('<div style="margin-bottom:8px"><b>'+esc(top.name||code)+'</b> '+(FLAG[top.language]||'')+' &middot; '+esc(top.card_number||code)+vh+'</div>'+
+  let ownTxt='';
+  try{ if(top.printing_id){ const ro=await fetch(SB+'/rest/v1/app_collection_v2_mat?printing_id=eq.'+encodeURIComponent(top.printing_id)+'&select=quantity,is_graded,grading_company,grade',{headers:{apikey:ANON,Authorization:'Bearer '+ANON}}); const oj=await ro.json(); if(Array.isArray(oj)&&oj.length){ const raw=oj.filter(x=>!x.is_graded).reduce((a,x)=>a+(x.quantity||0),0); const gr=oj.filter(x=>x.is_graded).map(x=>(x.grading_company||'')+' '+String(x.grade||'').replace(/\.0$/,'')); ownTxt='<div style="margin:-4px 0 8px;font-size:12px;color:#059669;font-weight:800">&#10003; D&eacute;j&agrave; dans ta collection'+(raw?' &middot; '+raw+' raw':'')+(gr.length?' &middot; '+esc(gr.join(', ')):'')+'</div>'; } } }catch(e){}
+  setScanStatus('<div style="margin-bottom:8px"><b>'+esc(top.name||code)+'</b> '+(FLAG[top.language]||'')+' &middot; '+esc(top.card_number||code)+(top.variant_label?' &middot; '+esc(top.variant_label):'')+vh+'</div>'+ownTxt+
+    '<div style="margin:0 0 8px;font-size:12px">Prix pay&eacute; (optionnel) : <input id="scanPaid" type="number" inputmode="decimal" min="0" step="0.01" placeholder="&euro;" style="width:90px;padding:4px 6px;border:1px solid var(--line);border-radius:6px"></div>'+
     '<div class="authrow">'+
       '<button class="scanminibtn go" onclick="addScanned()">&#10133; Ajouter &agrave; ma collection</button>'+
       '<button class="scanminibtn" onclick="openScannedFiche()">Choisir la variante / fiche</button>'+
@@ -5915,7 +5918,7 @@ async function scanLookup(code, det){
   try{ const b=document.getElementById('authBody'); if(b&&b.style.display==='none') authToggle(); }catch(e){}
 }
 async function addScanned(){ const top=window.__lastScanTop; if(!top||!top.printing_id){ openScannedFiche(); return; }
-  try{ const r=await fetch(SB+'/rest/v1/rpc/add_to_collection',{method:'POST',headers:{apikey:ANON,Authorization:'Bearer '+ANON,'Content-Type':'application/json'},body:JSON.stringify({p_printing:top.printing_id,p_qty:1,p_price:null,p_from:'scan'})}); const j=await r.json().catch(function(){return null;}); if(!r.ok||!Array.isArray(j)||!j[0]) throw new Error((j&&(j.message||j.hint))||('HTTP '+r.status));
+  try{ const r=await fetch(SB+'/rest/v1/rpc/add_to_collection',{method:'POST',headers:{apikey:ANON,Authorization:'Bearer '+ANON,'Content-Type':'application/json'},body:JSON.stringify({p_printing:top.printing_id,p_qty:1,p_price:(function(){ const v=parseFloat(((document.getElementById('scanPaid')||{}).value||'').replace(',','.')); return isFinite(v)&&v>0?v:null; })(),p_from:'scan'})}); const j=await r.json().catch(function(){return null;}); if(!r.ok||!Array.isArray(j)||!j[0]) throw new Error((j&&(j.message||j.hint))||('HTTP '+r.status));
     try{ if(typeof markOwnedInGrid==='function') markOwnedInGrid(top.printing_id,true); }catch(e){}
     setScanStatus('&#9989; <b>'+esc(top.name||top.card_number)+'</b> ajout&eacute;e &agrave; ta collection.'+
       '<div class="authneeds" style="margin-top:6px">Mauvaise variante ? <a href="#" onclick="openScannedFiche();return false;">Ouvre la fiche</a> pour corriger.</div>');
@@ -8350,6 +8353,19 @@ const Fake = (function(){
   };
   function vBtn(label,fn,pid,primary){ var st=primary?'background:var(--accent);color:#fff;border:1px solid var(--accent)':'background:var(--panel);color:var(--accent);border:1px solid var(--line)';
     return '<button onclick="event.stopPropagation();__ac.'+fn+'(\''+pid+'\')" style="font:800 12px system-ui;padding:8px 13px;border-radius:9px;cursor:pointer;white-space:nowrap;'+st+'">'+E(label)+'</button>'; }
+  var DV_SRC={CARDRUSH:'Cardrush',PRICECHARTING:'PriceCharting',EBAY_SOLD:'eBay vendu',SNKRDUNK:'Snkrdunk',TCGPLAYER:'TCGplayer',CARDMARKET:'Cardmarket',LOGIA:'Logia',YUYUTEI:'Yuyutei'};
+  function dvRow(c){
+    var g=c.is_graded?((c.co||'')+' '+String(c.grade||'').replace(/\.0$/,'')):'';
+    var kw=[c.card_number,c.variant_label,g,c.language==='JP'?'japanese':''].filter(Boolean).join(' ');
+    var eb='https://www.ebay.com/sch/i.html?_nkw='+encodeURIComponent(kw)+'&LH_Sold=1&LH_Complete=1&_sop=13';
+    var srcs=(Array.isArray(c.srcs)?c.srcs:[]).map(function(x){ var near=c.app_eur!=null&&Math.abs(Number(x.eur)-Number(c.app_eur))<1; return '<span style="display:inline-block;margin:2px 6px 0 0;padding:1px 6px;border-radius:6px;font-size:11px;'+(near?'background:#ecfdf5;color:#065f46;font-weight:800':'background:var(--chip,#f1f5f9)')+'">'+E(DV_SRC[x.src]||x.src)+' '+eur0(Number(x.eur))+'</span>'; }).join('');
+    return '<div style="display:flex;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line)">'+
+      (c.image_url?'<img src="'+E(c.image_url)+'" loading="lazy" style="width:38px;height:53px;object-fit:cover;border-radius:4px;flex:none">':'<div style="width:38px;height:53px;flex:none"></div>')+
+      '<div style="min-width:0;flex:1"><div style="font-weight:800;font-size:13px">'+E(c.card_number||'')+' · '+E(c.card_name||'')+'</div>'+
+      '<div style="font-size:11.5px;color:var(--muted)">'+E([c.variant_label,g,c.language].filter(Boolean).join(' · '))+' — app : <b>'+eur0(Number(c.app_eur))+'</b> · écart ×'+E(String(c.ratio))+'</div>'+
+      '<div>'+srcs+'</div></div>'+
+      '<a href="'+eb+'" target="_blank" rel="noopener" style="font-size:11.5px;font-weight:800;color:var(--accent);white-space:nowrap;text-decoration:none">Ventes eBay ↗</a></div>';
+  }
   function vRow(c,tag,tagColor){
     var name=(c.card_number||'')+(c.variant_label?' · '+c.variant_label:'');
     var val=c.is_graded?(c.graded_value_eur!=null?eur(c.graded_value_eur):'à chiffrer'):(c.disp_price!=null?eur(c.disp_price):'à vérifier');
@@ -8371,15 +8387,20 @@ const Fake = (function(){
     Promise.allSettled([
       q('app_collection_v2_mat',sel+'&is_graded=eq.true&graded_source=in.(GRADED_ESTIMATE,GRADED_PROXY,GRADE_PRICE_REVIEW)&order=graded_source&limit=200'),
       q('app_collection_v2_mat',sel+'&is_graded=eq.false&disp_status=in.(PRICE_REVIEW,PRICE_A_VERIFIER)&order=card_number&limit=200'),
-      q('app_collection_v2_mat',sel+'&image_url=is.null&order=card_number&limit=200')
+      q('app_collection_v2_mat',sel+'&image_url=is.null&order=card_number&limit=200'),
+      q('app_price_divergence_mat','select=*&order=stake_eur.desc&limit=60')
     ]).then(function(res){
       var b=document.getElementById('validerBody'); if(!b)return;
       var graded=(res[0].value||[]), prices=(res[1].value||[]), imgs=(res[2].value||[]);
       var gRows=graded.map(function(c){ var t=(c.graded_source==='GRADE_PRICE_REVIEW')?'À chiffrer':(c.graded_source==='GRADED_ESTIMATE'?'≈ estimé':'≈ proxy'); return vRow(c,t,'#d97706'); });
       var pRows=prices.map(function(c){ return vRow(c,'Prix à vérifier','#d97706'); });
       var iRows=imgs.map(function(c){ return vRow(c,'Image manquante','#dc2626'); });
-      if(!graded.length&&!prices.length&&!imgs.length){ b.innerHTML='<div style="padding:24px;text-align:center;color:#059669;font-weight:800">🎉 Rien à valider — tout est propre.</div>'; return; }
-      b.innerHTML=vSection('🏆 Cotes gradées à confirmer',gRows,'Aucune.')+vSection('💶 Prix à vérifier',pRows,'Aucun.')+vSection('🖼️ Images manquantes',iRows,'Aucune.');
+      var divs=(res[3].value||[]);
+      var dRows=divs.map(dvRow);
+      if(!graded.length&&!prices.length&&!imgs.length&&!divs.length){ b.innerHTML='<div style="padding:24px;text-align:center;color:#059669;font-weight:800">🎉 Rien à valider — tout est propre.</div>'; return; }
+      b.innerHTML=vSection('🏆 Cotes gradées à confirmer',gRows,'Aucune.')+vSection('💶 Prix à vérifier',pRows,'Aucun.')+vSection('🖼️ Images manquantes',iRows,'Aucune.')+
+        '<div style="font-size:11.5px;color:var(--muted);margin:14px 2px 6px">Les sources de prix ne sont pas d\'accord (écart ≥ 40 %). La valeur affichée est celle de l\'app ; un coup d\'œil aux ventes eBay réelles permet de trancher.</div>'+
+        vSection('⚖️ Cotes à contrôler',dRows,'Aucune — les sources concordent.');
     }).catch(function(e){ var b=document.getElementById('validerBody'); if(b)b.innerHTML='<div style="padding:20px;color:#dc2626">Erreur : '+E(e.message)+'</div>'; });
   }
 
@@ -8675,7 +8696,7 @@ const Fake = (function(){
     goMode(target);
   }
   function setTitle(t){ var pt=document.getElementById('pageTitle'); if(pt)pt.textContent=t; var st=document.getElementById('subTabs'); if(st){ st.style.display='none'; st.innerHTML=''; } }
-  function hideTools(){ ['viewBtn','filterBtn','sortBtn','scanFab'].forEach(function(id){var e=document.getElementById(id); if(e)e.classList.add('hidden');}); var sr=document.querySelector('.search'); if(sr)sr.classList.add('hidden'); }
+  function hideTools(){ ['viewBtn','filterBtn','sortBtn'].forEach(function(id){var e=document.getElementById(id); if(e)e.classList.add('hidden');}); var sr=document.querySelector('.search'); if(sr)sr.classList.add('hidden'); }
 
   /* délégation clics chips + segments + boutons "voir" (accueil) */
   document.addEventListener('click',function(ev){
