@@ -222,7 +222,7 @@ body{font-family:'Sora',-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helve
 .setpfill.full{background:var(--pos)}
 .setrow .scode{flex:none;font-weight:800;color:var(--muted);font-size:13px;align-self:flex-start}
 .prow{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:11px 13px;margin-bottom:9px;display:flex;align-items:center;gap:11px}
-.pthumb{flex:none;width:44px;height:44px;border-radius:9px;background:var(--chip);display:grid;place-items:center;overflow:hidden}
+.pthumb{flex:none;width:58px;height:58px;border-radius:10px;background:var(--chip);display:grid;place-items:center;overflow:hidden;cursor:zoom-in}
 .pthumb img{width:100%;height:100%;object-fit:cover}
 .pmid{flex:1;min-width:0}
 .ptitle{font-weight:800;font-size:13px;line-height:1.2}
@@ -996,6 +996,10 @@ body{-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
 </div>
 
 <!-- Import d'un achat (photo) -->
+<!-- b189 : fiche produit scellé (grande image, infos, liens d'achat) -->
+<div id="pdOverlay" class="overlay hidden" onclick="if(event.target===this)closeProdSheet()">
+  <div class="sheet" id="pdSheet"></div>
+</div>
 <div id="purOverlay" class="overlay hidden">
   <div class="sheet ssheet" style="max-height:94vh;overflow-y:auto">
     <div class="fbar"><b>&#10133; Importer un achat</b><button class="x" onclick="closePurImport()">&times;</button></div>
@@ -4247,7 +4251,7 @@ async function fetchProducts(){
   const lang=state.prodLang||'JP';
   try{
     const [r,ra]=await Promise.all([
-      fetch(SB+'/rest/v1/app_products?language=eq.'+lang+'&select=product_id,name,category,image_url,price_eur,owned_qty,set_code,sort_key,sort_date,count_mode,prod_item_id&order=sort_key.asc.nullslast,name.asc',{headers:{apikey:ANON,Authorization:"Bearer "+ANON}}),
+      fetch(SB+'/rest/v1/app_products?language=eq.'+lang+'&select=product_id,name,category,image_url,price_eur,owned_qty,set_code,sort_key,sort_date,count_mode,prod_item_id,family,family_rank,family_order,format,name_jp,description,price_source&order=family_rank.asc,family_order.asc.nullslast,sort_date.asc,name.asc',{headers:{apikey:ANON,Authorization:"Bearer "+ANON}}),
       fetch(SB+'/rest/v1/app_product_arb_mv?select=product_id,prod_item_id,box_value,cards_value,resolved_mode,count_mode,n_mapped,n_content',{headers:{apikey:ANON,Authorization:"Bearer "+ANON}})
     ]);
     let rows=await r.json(); if(!Array.isArray(rows))rows=[];
@@ -4278,7 +4282,7 @@ function prodToBuyHtml(rows){
       const tag=d?('<span style="font:800 10px system-ui;padding:1px 6px;border-radius:6px;'+(fut?'background:rgba(110,139,255,.16);color:#8FA6FF':'background:rgba(16,185,129,.14);color:#10B981')+'">'+(fut?'sort le ':'sorti le ')+new Date(d).toLocaleDateString('fr-FR',{day:'2-digit',month:'2-digit',year:'2-digit'})+'</span>'):(unk&&r.price_eur==null?'<span style="font:800 10px system-ui;padding:1px 6px;border-radius:6px;background:rgba(110,139,255,.16);color:#8FA6FF">annoncé · date à venir</span>':'');
       const a=(u,t)=>'<a href="'+u+'" target="_blank" rel="noopener" style="font:800 11px system-ui;padding:4px 8px;border-radius:7px;background:var(--chip);color:var(--ink);text-decoration:none">'+t+'</a>';
       return '<div style="display:flex;gap:9px;align-items:center;padding:8px 0;border-top:1px solid var(--line)">'+
-        '<div style="width:34px;height:34px;flex:0 0 34px;border-radius:7px;overflow:hidden;background:var(--chip);display:flex;align-items:center;justify-content:center">'+(r.image_url?'<img referrerpolicy="no-referrer" src="'+esc(r.image_url)+'" style="width:100%;height:100%;object-fit:cover" onerror="this.parentNode.textContent=\'📦\'">':'📦')+'</div>'+
+        '<div onclick="openProdSheet('+idx+')" style="width:44px;height:44px;flex:0 0 44px;border-radius:8px;overflow:hidden;background:var(--chip);display:flex;align-items:center;justify-content:center;cursor:zoom-in">'+(r.image_url?'<img referrerpolicy="no-referrer" src="'+esc(r.image_url)+'" style="width:100%;height:100%;object-fit:cover" onerror="this.parentNode.textContent=\'📦\'">':'📦')+'</div>'+
         '<div style="flex:1;min-width:0"><div style="font-weight:800;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(r.name)+'</div>'+
         '<div style="display:flex;gap:6px;align-items:center;margin-top:3px;flex-wrap:wrap">'+tag+'<span style="font:800 12px ui-monospace,monospace">'+(r.price_eur!=null?eur(+r.price_eur):'<span style="color:var(--muted)">prix à venir</span>')+'</span></div>'+
         '<div style="display:flex;gap:5px;margin-top:6px;flex-wrap:wrap">'+a('https://www.ebay.com/sch/i.html?_nkw='+qe+'&_sop=15','eBay')+a('https://jp.mercari.com/search?keyword='+q+'&status=on_sale','Mercari')+a('https://www.cardrush-op.jp/product-list?keyword='+q,'Cardrush')+
@@ -4298,6 +4302,56 @@ function prodToBuyHtml(rows){
 /* b179 : la valeur « boîte » vient d'un pré-calcul (app_product_arb_mv) qui peut dater de quelques heures :
    on la recalcule ici avec la quantité et le prix en direct, pour qu'un +/− se voie tout de suite. */
 function prodSyncArb(){ (PRODROWS||[]).forEach(r=>{ const a=PRODARB[String(r.product_id)]; if(a){ a.quantity=r.owned_qty||0; a.box_value=(+r.price_eur||0)*(r.owned_qty||0); } }); }
+/* b189 : fiche produit — clic sur l'image ou le nom d'un produit scellé */
+const PD_FMT_EN={Box:'booster box',Pack:'booster pack',Case:'case',Deck:'deck'}, PD_FMT_JP={Box:' BOX',Pack:' パック',Case:' カートン',Deck:''};
+function pdQueries(r){
+  const base=prodBuyQuery(r).replace(/\s*\((?:Asie|Asie\/EN|à confirmer|à vérifier|2e fiche[^)]*)\)\s*/gi,' ').replace(/\s+—\s+2e fiche.*$/,'').trim();
+  const en=(base.replace(/^PCC\b/,'Premium Card Collection')+' '+(PD_FMT_EN[r.format]||'')+' one piece japanese sealed').replace(/one piece (.*one piece)/i,'$1').replace(/\s+/g,' ').trim();
+  const jp=r.name_jp?(String(r.name_jp).replace(/【.*?】/g,' ').trim()+(PD_FMT_JP[r.format]||'')+(r.format==='Box'||r.format==='Pack'||r.format==='Case'?'':'')+' 未開封').replace(/\s+/g,' ').trim():base;
+  return {en,jp};
+}
+function openProdSheet(idx){
+  const r=(PRODROWS||[])[idx]; if(!r) return; window.__pdIdx=idx;
+  const o=document.getElementById('pdOverlay'), s=document.getElementById('pdSheet'); if(!o||!s) return;
+  const {en,jp}=pdQueries(r), qe=encodeURIComponent(en), qj=encodeURIComponent(jp);
+  const a=(u,t,sub)=>'<a href="'+u+'" target="_blank" rel="noopener" style="display:flex;flex-direction:column;gap:2px;font:800 13px system-ui;padding:10px 12px;border-radius:11px;background:var(--chip);color:var(--ink);text-decoration:none;min-width:0">'+t+'<span style="font:600 11px system-ui;color:var(--muted)">'+sub+'</span></a>';
+  let d=r.sort_date?new Date(r.sort_date):null; if(d&&(isNaN(d)||d.getFullYear()>=2900)) d=null;
+  const fut=d&&d.getTime()>Date.now();
+  const q=r.owned_qty||0;
+  const img=r.image_url?'<img referrerpolicy="no-referrer" src="'+esc(r.image_url)+'" alt="" onerror="this.outerHTML=\'<div style=&quot;height:240px;display:grid;place-items:center;font-size:64px;border-radius:14px;background:var(--chip)&quot;>📦</div>\'">'
+    :'<div style="height:240px;display:grid;place-items:center;font-size:64px;border-radius:14px;background:var(--chip)">📦<div style="font:700 12px system-ui;color:var(--muted)">pas encore d\'image</div></div>';
+  const srcLab={PRICECHARTING:'PriceCharting',CARDRUSH:'Cardrush',EBAY_SOLD:'ventes eBay',MANUAL:'saisie manuelle',LOGIA:'Logia',DERIVED:'12 × prix de la boîte'}[r.price_source]||'';
+  s.innerHTML='<div class="dhead">'+img+'<button class="dclose" onclick="closeProdSheet()" aria-label="Fermer">&times;</button></div>'+
+   '<div style="padding:2px 16px 18px">'+
+   '<div style="font:900 19px/1.25 system-ui">'+esc(r.name)+'</div>'+
+   (r.name_jp?'<div style="font-size:13px;color:var(--muted);margin-top:3px">'+esc(r.name_jp)+'</div>':'')+
+   '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:9px">'+
+     '<span class="chip on" style="cursor:default">'+esc(r.family||PROD_CAT_LABELS[r.category]||'')+'</span>'+
+     (r.format?'<span class="chip" style="cursor:default">'+esc(r.format)+'</span>':'')+
+     (d?'<span class="chip" style="cursor:default">'+(fut?'Sort le ':'Sorti le ')+d.toLocaleDateString('fr-FR',{day:'numeric',month:'long',year:'numeric'})+'</span>':'')+'</div>'+
+   (r.description?'<div style="font-size:13px;color:var(--mut);margin-top:9px;line-height:1.45">'+esc(r.description)+'</div>':'')+
+   '<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:14px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--panel)">'+
+     '<div><div style="font-size:12px;color:var(--muted)">Cote actuelle</div><div style="font:900 22px ui-monospace,monospace">'+(r.price_eur!=null?eur(+r.price_eur):'—')+'</div>'+(srcLab?'<div style="font-size:11px;color:var(--muted)">'+srcLab+'</div>':'')+'</div>'+
+     '<div style="text-align:right"><div style="font-size:12px;color:var(--muted)">Dans ta collection</div>'+
+       '<div class="pqtyrow" style="justify-content:flex-end;margin-top:4px">'+(q>0?'<button class="pqbtn" onclick="pdRemove()">−</button><span class="pqn" id="pdQty">'+q+'</span>':'<span class="pqn" id="pdQty" style="color:var(--muted)">0</span>')+'<button class="pqbtn add" onclick="pdAdd()">+</button></div></div></div>'+
+   '<h4 style="margin:16px 0 8px">🛒 Où l\'acheter</h4>'+
+   '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px">'+
+     a('https://www.ebay.com/sch/i.html?_nkw='+qe+'&_sop=15','eBay','en vente · moins cher d\'abord')+
+     a('https://www.ebay.com/sch/i.html?_nkw='+qe+'&LH_Sold=1&LH_Complete=1&_sop=13','eBay vendus','prix réellement payés')+
+     a('https://jp.mercari.com/search?keyword='+qj+'&status=on_sale&sort=price&order=asc','Mercari JP','en vente · moins cher d\'abord')+
+     a('https://auctions.yahoo.co.jp/search/search?p='+qj+'&s1=cbids&o1=a','Yahoo! Enchères JP','enchères en cours')+
+     a('https://www.cardrush-op.jp/product-list?keyword='+encodeURIComponent(r.name_jp?String(r.name_jp).replace(/【.*?】/g,' ').trim():prodBuyQuery(r)),'Cardrush','boutique JP')+
+     a('https://snkrdunk.com/search?keywords='+qj,'SNKRDUNK','marché JP')+
+     a('https://www.amazon.co.jp/s?k='+qj,'Amazon JP','neuf')+
+   '</div>'+
+   '<div style="font-size:11px;color:var(--muted);margin-top:8px">Recherche : « '+esc(en)+' »'+(jp!==en?' · « '+esc(jp)+' »':'')+'</div>'+
+   '</div>';
+  o.classList.remove('hidden');
+}
+function closeProdSheet(){ const o=document.getElementById('pdOverlay'); if(o) o.classList.add('hidden'); }
+function pdAdd(){ const idx=window.__pdIdx; closeProdSheet(); prodAdd(idx); }
+async function pdRemove(){ const idx=window.__pdIdx; await prodRemove(idx); const r=(PRODROWS||[])[idx]; if(r) openProdSheet(idx); }
+function prodDateTxt(r){ if(!r.sort_date) return ''; const d=new Date(r.sort_date); if(isNaN(d)||d.getFullYear()>=2900) return ''; const fut=d.getTime()>Date.now(); return ' · '+(fut?'sort ':'')+d.toLocaleDateString('fr-FR',{month:'short',year:'numeric'}); }
 function renderProducts(rows,lang){
   const stage=document.getElementById('stage'); stage.className="";
   let valProd=0, valCards=0, ownN=0;
@@ -4329,17 +4383,20 @@ function renderProducts(rows,lang){
           '<button class="pmodebtn'+(m==='auto'?' on':'')+'" onclick="setProdMode('+idx+',\'auto\')">Auto (max)</button>'+
           '<button class="pmodebtn'+(m==='product'?' on':'')+'" onclick="setProdMode('+idx+',\'product\')">📦 Produit</button>'+
           '<button class="pmodebtn'+(m==='cards'?' on':'')+'" onclick="setProdMode('+idx+',\'cards\')">🃏 Cartes</button></div>'; }
-      return '<div class="prow"><div class="pthumb">'+img+'</div><div class="pmid"><div class="ptitle">'+esc(r.name)+'</div><div class="psub">'+(FLAG[lang]||'')+' '+(PROD_CAT_LABELS[r.category]||r.category)+'</div>'+arbLine+toggle+'</div>'+
+      return '<div class="prow"><div class="pthumb" onclick="openProdSheet('+idx+')" title="Voir la fiche">'+img+'</div><div class="pmid"><div class="ptitle" onclick="openProdSheet('+idx+')" style="cursor:pointer">'+esc(r.name)+'</div><div class="psub">'+(FLAG[lang]||'')+' '+esc(r.format||PROD_CAT_LABELS[r.category]||r.category)+prodDateTxt(r)+'</div>'+arbLine+toggle+'</div>'+
         '<div class="pright">'+px+'<div class="pqtyrow">'+minus+'<button class="pqbtn add" onclick="prodAdd('+idx+')">+</button></div></div></div>';
   };
-  const byCat={}; rows.forEach(r=>{ (byCat[r.category]=byCat[r.category]||[]).push(r); });
-  PROD_CAT_ORDER.forEach(cat=>{
-    const list=byCat[cat]; if(!list||!list.length) return;
+  /* b188 : regroupement par famille (Boosters OP, Extra Boosters, Starter Decks, Promotion Packs…), dans l'ordre de sortie */
+  const byCat={}, famRank={}; rows.forEach(r=>{ const f=r.family||PROD_CAT_LABELS[r.category]||'Autres'; (byCat[f]=byCat[f]||[]).push(r); if(famRank[f]==null||(r.family_rank??99)<famRank[f]) famRank[f]=(r.family_rank??99); });
+  const famOrder=Object.keys(byCat).sort((a,b)=>(famRank[a]-famRank[b])||a.localeCompare(b));
+  famOrder.forEach(cat=>{
+    const list=byCat[cat].slice().sort((a,b)=>((a.family_order??1e9)-(b.family_order??1e9))||String(a.sort_date||'').localeCompare(String(b.sort_date||''))||String(a.name).localeCompare(String(b.name)));
+    if(!list.length) return;
     let cOwn=0, cVal=0; list.forEach(r=>{ if(r.owned_qty>0){ cOwn+=r.owned_qty; const a=PRODARB[String(r.product_id)]; const rm=a?a.resolved_mode:'product'; cVal += (rm==='cards'&&a)?(+a.cards_value):(a?(+a.box_value):((r.price_eur||0)*r.owned_qty)); } });
     const open = (PRODCATOPEN[cat]!==undefined)?PRODCATOPEN[cat]:false; // replié par défaut ; l'utilisateur déplie au besoin
     const meta = (cOwn>0?('<b>'+cOwn+'</b> possédé'+(cOwn>1?'s':'')+' · '):'')+list.length+' dispo'+(cOwn>0?(' · <b>'+eur0(cVal)+'</b>'):'');
     h+='<details class="pcat"'+(open?' open':'')+' ontoggle="prodCatToggle(\''+cat+'\',this.open)">'+
-       '<summary class="pcathead"><span class="pcatname">'+(PROD_CAT_LABELS[cat]||cat)+'</span><span class="pcatmeta">'+meta+'</span></summary>'+
+       '<summary class="pcathead"><span class="pcatname">'+esc(PROD_CAT_LABELS[cat]||cat)+'</span><span class="pcatmeta">'+meta+'</span></summary>'+
        '<div class="pcatbody">'+list.map(prodRowHtml).join('')+'</div></details>';
   });
   stage.innerHTML=h;
@@ -4708,7 +4765,7 @@ async function homeBriefing(){
   }catch(e){ box.innerHTML='<div class="txt" style="color:var(--muted);font-size:13px">Erreur, réessaie.</div><button class="hbriefbtn" onclick="homeBriefing()">Réessayer</button>'; }
 }
 document.getElementById('modeSeg').addEventListener('click',e=>{const b=e.target.closest('button'); if(b) setMode(b.dataset.m);});
-const APP_VERSION='b187';
+const APP_VERSION='b189';
 { const nv=document.getElementById('navVersion'); if(nv) nv.textContent=APP_VERSION; }
 /* b165 : région (#mktSeg) déplacée dans le tiroir, boutons câblés en onclick inline (setMarket) — plus de délégation ici */
 const CATARRS=["catColors","catCats","catRarities","catTreats","catProvs","catEvents","catTiers","catRegions","catFinish","catSets"];
