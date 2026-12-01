@@ -1369,7 +1369,11 @@ window.__AUTH={token:null};
         }
       }
     }catch(e){}
-    return of(input,init);
+    var resp=await of(input,init);
+    try{ if(resp.status===403 && !window.__AUTH.token && !window.__AUTH.asked){ window.__AUTH.asked=true;
+      setTimeout(function(){ var m=document.getElementById('admModal'); if(m){ m.hidden=false; } try{ if(typeof updateAuthUI==='function') updateAuthUI(); }catch(e){}
+        try{ var b=document.createElement('div'); b.textContent='🔒 Connecte-toi (roue ⚙ en bas à gauche) pour voir ta collection.'; b.style.cssText='position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:99999;background:#111;color:#fff;padding:10px 14px;border-radius:10px;font:600 13px system-ui;box-shadow:0 6px 24px rgba(0,0,0,.35)'; document.body.appendChild(b); setTimeout(function(){b.remove();},8000); }catch(e){} },300); } }catch(e){}
+    return resp;
   };
 })();
 
@@ -4786,7 +4790,7 @@ async function homeBriefing(){
   }catch(e){ box.innerHTML='<div class="txt" style="color:var(--muted);font-size:13px">Erreur, réessaie.</div><button class="hbriefbtn" onclick="homeBriefing()">Réessayer</button>'; }
 }
 document.getElementById('modeSeg').addEventListener('click',e=>{const b=e.target.closest('button'); if(b) setMode(b.dataset.m);});
-const APP_VERSION='b191';
+const APP_VERSION='b192';
 { const nv=document.getElementById('navVersion'); if(nv) nv.textContent=APP_VERSION; }
 /* b165 : région (#mktSeg) déplacée dans le tiroir, boutons câblés en onclick inline (setMarket) — plus de délégation ici */
 const CATARRS=["catColors","catCats","catRarities","catTreats","catProvs","catEvents","catTiers","catRegions","catFinish","catSets"];
