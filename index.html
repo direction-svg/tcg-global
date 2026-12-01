@@ -4765,7 +4765,7 @@ async function homeBriefing(){
   }catch(e){ box.innerHTML='<div class="txt" style="color:var(--muted);font-size:13px">Erreur, réessaie.</div><button class="hbriefbtn" onclick="homeBriefing()">Réessayer</button>'; }
 }
 document.getElementById('modeSeg').addEventListener('click',e=>{const b=e.target.closest('button'); if(b) setMode(b.dataset.m);});
-const APP_VERSION='b189';
+const APP_VERSION='b190';
 { const nv=document.getElementById('navVersion'); if(nv) nv.textContent=APP_VERSION; }
 /* b165 : région (#mktSeg) déplacée dans le tiroir, boutons câblés en onclick inline (setMarket) — plus de délégation ici */
 const CATARRS=["catColors","catCats","catRarities","catTreats","catProvs","catEvents","catTiers","catRegions","catFinish","catSets"];
@@ -8061,10 +8061,126 @@ const Fake = (function(){
   window.vtCloseS=function(){ var m=document.getElementById('vtSmodal'); if(m) m.classList.add('hidden'); };
   window.vtSort=function(k){ VT.st.sort=k; vtSave(); vtCloseS(); vtList(); };
   window.vtSearch=function(v){ VT.st.q=v||''; vtList(); };
+  /* ============ b190 : 🎯 À grader · 🔎 À rechercher · 🏆 Top PSA (cartes anciennes) — lit app_vintage_grading_mv ============
+     Pour chaque carte : cote brute, valeur si PSA 8 / 9 / 10 (ventes eBay relevées par vintageopcards), frais PSA tout compris
+     (barème tcg_global.grading_fee + port), gain net = valeur gradée − cote brute − frais, taux de PSA 10 dans la population. */
+  var VG={rows:null,tab:null,budget:'all',grade:'10',safe:false,byCat:{}};
+  var VG_COLS='key,cat_id,printing_id,number,name,collection_name,series_name,year_start,category,rarity,thumb_url,image_url,owned,raw_qty,graded_qty,psa_total,psa10_pop,raw_eur,raw_n12,raw_n,psa10_eur,psa10_n,psa9_eur,psa9_n,psa8_eur,psa8_exact,psa8_n,gem_rate_pct,cost10,cost9,cost8,gain10_eur,gain9_eur,gain8_eur,verdict,best_psa_eur';
+  var VG_VERD={
+    SAFE:{t:'✅ À grader — même un PSA 8 est rentable',c:'#059669',bg:'#dcfce7',s:'Le risque est faible : une note moyenne paie déjà les frais.'},
+    NEED9:{t:'👍 À grader si elle est en très bel état (PSA 9 visé)',c:'#2563eb',bg:'#dbeafe',s:'Rentable à partir de PSA 9. Vérifie coins, bords et surface avant d’envoyer.'},
+    GEM:{t:'⭐ À grader — la plupart des exemplaires notés sont PSA 10',c:'#7c3aed',bg:'#ede9fe',s:'Seul un PSA 10 paie vraiment, mais plus de la moitié des cartes envoyées chez PSA l\u2019ont eu (cartes bien conservées). À envoyer si la tienne est impeccable.'},
+    BET10:{t:'🎲 Pari PSA 10 seulement',c:'#b45309',bg:'#fef3c7',s:'Seul un PSA 10 paie, et il est rare sur une carte de 15–25 ans. À n’envoyer que si elle paraît parfaite.'},
+    NO:{t:'❌ Pas rentable à grader',c:'#dc2626',bg:'#fee2e2',s:'Les frais mangent la différence avec la cote brute.'},
+    THIN:{t:'⚠️ Trop peu de ventes gradées pour trancher',c:'#b45309',bg:'#fef3c7',s:'Une seule vente par note : regarde les chiffres, mais vérifie sur eBay avant de décider.'},
+    NO_DATA:{t:'❓ Pas de vente gradée connue',c:'#6b7280',bg:'var(--line)',s:'Aucune vente PSA trouvée : impossible de chiffrer. Souvent une carte rare en gradé (potentiel inconnu).'}
+  };
+  function vgEur(v){ return v==null?'—':vcEur(v); }
+  function vgGain(g){ if(g==null) return ''; var up=Number(g)>=0; return '<span style="color:'+(up?'#059669':'#dc2626')+';font-weight:800">'+(up?'+':'−')+vgEur(Math.abs(Number(g)))+'</span>'; }
+  function vgHeader(){
+    var tabs=[['coll','\u{1F5C2}️ Ma collection'],['grade','\u{1F3AF} À grader'],['hunt','\u{1F50E} À rechercher'],['top','\u{1F3C6} Top PSA']];
+    return '<div style="background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:11px 13px;margin-bottom:10px"><div style="font-weight:900;font-size:15px">\u{1F570}️ Cartes anciennes <span style="font-size:11px;color:var(--muted);font-weight:700">· vintage &amp; promos hors TCG</span></div><div style="font-size:12px;color:var(--muted);margin-top:4px">Cote = médiane des dernières ventes réelles (eBay / Mercari), cartes non gradées. Touchez une carte pour sa fiche (prix, image, achats).</div>'+'<button class="tbtn" onclick="vcOpen()" style="margin-top:9px;font-size:13px;font-weight:800">\u{1F4DA} Catalogue complet des cartes anciennes &#8594;</button></div>'+
+      '<div style="display:flex;gap:6px;overflow-x:auto;margin:0 0 10px;padding-bottom:2px">'+tabs.map(function(t){ var on=(VT.tab||'coll')===t[0]; return '<button class="tbtn" onclick="vgTab(\''+t[0]+'\')" style="flex:none;font-size:13px;font-weight:800;'+(on?'background:var(--ink);color:var(--bg);border-color:var(--ink)':'')+'">'+t[1]+'</button>'; }).join('')+'</div>';
+  }
+  window.vgTab=function(t){ VT.tab=t; try{ localStorage.setItem('vt_tab',t); }catch(e){} renderVintage(); window.scrollTo(0,0); };
+  function vgThumb(r){ var t=r.thumb_url||r.image_url; return '<div style="width:52px;height:73px;flex:none;border-radius:6px;overflow:hidden;background:#ece3d2">'+(t?'<img loading="lazy" src="'+E(t)+'" data-full="'+E(r.image_url||'')+'" onerror="if(this.dataset.full&&this.src!==this.dataset.full){this.src=this.dataset.full}else{this.style.opacity=.15}" style="width:100%;height:100%;object-fit:contain">':'')+'</div>'; }
+  function vgScen(lbl,val,n,gain,exact){
+    if(val==null) return '<div style="flex:1;min-width:0;border:1px dashed var(--line);border-radius:8px;padding:4px 6px;font-size:11px;color:var(--muted)"><b>'+lbl+'</b><br>pas de vente</div>';
+    return '<div style="flex:1;min-width:0;border:1px solid var(--line);border-radius:8px;padding:4px 6px;font-size:11px;line-height:1.35;background:var(--bg)"><b>'+lbl+'</b> <span style="color:var(--muted)">('+n+' v.'+(exact===false?', ≤8':'')+')</span><br><b style="font-size:12.5px">'+vgEur(val)+'</b><br>'+vgGain(gain)+'</div>';
+  }
+  /* gain du scénario qui décide du verdict (PSA 8 pour SAFE, PSA 9 pour NEED9, PSA 10 sinon) */
+  function vgKeyGain(r){ var g=r.verdict==='SAFE'?r.gain8_eur:r.verdict==='NEED9'?r.gain9_eur:(r.gain10_eur!=null?r.gain10_eur:(r.gain9_eur!=null?r.gain9_eur:r.gain8_eur)); return g==null?-1e9:Number(g); }
+  function vgRow(r,i){
+    var gem=r.gem_rate_pct!=null?('<span title="Part des cartes notées qui ont eu PSA 10">'+r.gem_rate_pct+' % de PSA 10 ('+r.psa_total+' notées)</span>'):(r.psa_total?('<span>'+r.psa_total+' notées dont '+(r.psa10_pop||0)+' PSA 10</span>'):'<span>population PSA inconnue</span>');
+    var raw=r.raw_eur!=null?('Cote brute <b>'+vgEur(r.raw_eur)+'</b>'+(r.owned?'':(r.raw_n12?' · '+r.raw_n12+' vente'+(r.raw_n12>1?'s':'')+' / 12 mois':' · peu vendue'))):'Cote brute inconnue';
+    return '<div onclick="vgOpen('+i+')" style="background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:9px;margin-bottom:8px;cursor:pointer">'+
+      '<div style="display:flex;gap:10px">'+vgThumb(r)+
+      '<div style="min-width:0;flex:1"><div style="font:700 10.5px ui-monospace,monospace;color:var(--muted)">'+E(r.number||'')+(r.owned?' · <span style="color:#059669">✓ possédée'+(r.raw_qty>1?' ×'+r.raw_qty:'')+'</span>':'')+'</div>'+
+        '<div style="font-weight:800;font-size:13px;line-height:1.2">'+E(r.name||('Carte n° '+(r.number||'?')))+'</div>'+
+        '<div style="font-size:11px;color:var(--muted);margin-top:1px">'+E([r.collection_name,(r.series_name&&r.series_name!==r.collection_name?r.series_name:null),r.year_start].filter(Boolean).join(' · '))+'</div>'+
+        '<div style="font-size:11.5px;margin-top:3px">'+raw+'</div>'+
+        '<div style="font-size:10.5px;color:var(--muted);margin-top:1px">'+gem+'</div></div></div>'+
+      '<div style="display:flex;gap:5px;margin-top:7px">'+vgScen('Si PSA 8',r.psa8_eur,r.psa8_n,r.gain8_eur,r.psa8_exact)+vgScen('Si PSA 9',r.psa9_eur,r.psa9_n,r.gain9_eur)+vgScen('Si PSA 10',r.psa10_eur,r.psa10_n,r.gain10_eur)+'</div>'+
+      '<div style="font-size:10px;color:var(--muted);margin-top:4px">Gain net = valeur gradée − cote brute − frais PSA (≈ '+vgEur(r.cost9!=null?r.cost9:r.cost8)+' port compris)</div>'+
+    '</div>';
+  }
+  function vgLoad(qs){ return vcFetch('app_vintage_grading_mv?select='+VG_COLS+'&'+qs).then(function(d){ VG.rows=d; d.forEach(function(r){ if(r.cat_id) VG.byCat[r.cat_id]=r; }); return d; }); }
+  function vgRender(){
+    var s=stage(); if(!s)return; s.className='';
+    s.innerHTML=vgHeader()+'<div id="vgBody"><div class="loading">…</div></div>';
+    var t=VT.tab;
+    if(t==='grade') vgLoad('owned=is.true&raw_qty=gt.0&limit=500').then(vgGradeView).catch(vgErr);
+    else if(t==='hunt') vgLoad('owned=is.false&verdict=in.(SAFE,NEED9,GEM)&raw_eur=not.is.null&raw_n12=gte.2&limit=1000').then(function(d){ d.sort(function(a,b){ return vgKeyGain(b)-vgKeyGain(a); }); VG.rows=d; vgHuntView(d); }).catch(vgErr);
+    else vgTopLoad();
+  }
+  function vgErr(e){ var b=document.getElementById('vgBody'); if(b) b.innerHTML='<div style="padding:20px;color:#dc2626">Erreur : '+E(e.message)+'</div>'; }
+  function vgNote(){ return '<div style="font-size:11px;color:var(--muted);margin:2px 0 10px;line-height:1.4">Valeurs gradées = ventes eBay PSA relevées chaque mois (vintageopcards.com). Frais = barème PSA selon la valeur déclarée (Value 39,99 $ jusqu’à 500 $, Standard 59,99 $ jusqu’à 1 000 $…) + 12 € de port par carte. Sur des cartes de 15–25 ans, PSA 10 est rare : regarde surtout les colonnes PSA 8 et PSA 9.</div>'; }
+  function vgGradeView(d){
+    var b=document.getElementById('vgBody'); if(!b) return;
+    if(!d.length){ b.innerHTML='<div class="empty">Aucune carte ancienne brute dans ta collection.</div>'; return; }
+    var order=['SAFE','NEED9','GEM','BET10','THIN','NO','NO_DATA'], h=vgNote();
+    var n={}; d.forEach(function(r){ n[r.verdict]=(n[r.verdict]||0)+1; });
+    h+='<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px">'+order.filter(function(k){return n[k];}).map(function(k){ var v=VG_VERD[k]; return '<span style="font:800 11px system-ui;padding:3px 8px;border-radius:7px;background:'+v.bg+';color:'+v.c+'">'+n[k]+' · '+E(v.t.split(' — ')[0].replace(/ \(.*$/,''))+'</span>'; }).join('')+'</div>';
+    order.forEach(function(k){
+      var list=d.map(function(r,i){return [r,i];}).filter(function(x){ return x[0].verdict===k; }); if(!list.length) return;
+      list.sort(function(a,b){ return vgKeyGain(b[0])-vgKeyGain(a[0]); });
+      var v=VG_VERD[k];
+      h+='<div style="margin:14px 0 6px;padding:8px 10px;border-radius:10px;background:'+v.bg+'"><div style="font-weight:900;font-size:13.5px;color:'+v.c+'">'+E(v.t)+' ('+list.length+')</div><div style="font-size:11.5px;color:'+v.c+';opacity:.9;margin-top:2px;font-weight:600">'+E(v.s)+'</div></div>';
+      h+=list.map(function(x){ return vgRow(x[0],x[1]); }).join('');
+    });
+    b.innerHTML=h;
+  }
+  function vgHuntView(d){
+    var b=document.getElementById('vgBody'); if(!b) return;
+    var lim={'20':20,'50':50,'100':100,'all':1e12}[VG.budget];
+    var list=d.map(function(r,i){return [r,i];}).filter(function(x){ var r=x[0]; if(Number(r.raw_eur)>lim) return false; if(VG.safe&&r.verdict!=='SAFE') return false; return true; });
+    var chip=function(k,l){ var on=VG.budget===k; return '<button class="tbtn" onclick="vgBudget(\''+k+'\')" style="font-size:12px;'+(on?'background:var(--ink);color:var(--bg);border-color:var(--ink)':'')+'">'+l+'</button>'; };
+    var h='<div style="font-size:12.5px;margin:0 0 6px;line-height:1.4"><b>Cartes à chercher en brut pour les faire grader</b> : achetées au prix brut du marché, elles rapportent même après les frais PSA (au moins 2 ventes brutes sur 12 mois et 2 ventes gradées). Classées par gain du scénario réaliste : PSA 8 si même un 8 paie, sinon PSA 9, sinon PSA 10 quand la majorité des exemplaires notés l\u2019ont eu.</div>'+vgNote()+
+      '<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:10px"><span style="font-size:12px;color:var(--muted)">Prix brut max :</span>'+chip('20','20 €')+chip('50','50 €')+chip('100','100 €')+chip('all','Tous')+
+      '<button class="tbtn" onclick="vgSafe()" style="font-size:12px;'+(VG.safe?'background:#059669;color:#fff;border-color:#059669':'')+'">✅ Rentable même en PSA 8</button></div>'+
+      '<div class="count" style="margin:0 0 8px">'+list.length+' carte'+(list.length>1?'s':'')+'</div>';
+    h+=list.length?list.slice(0,150).map(function(x){ return vgRow(x[0],x[1]); }).join(''):'<div class="empty">Aucune carte avec ces critères.</div>';
+    b.innerHTML=h;
+  }
+  window.vgBudget=function(k){ VG.budget=k; vgHuntView(VG.rows||[]); };
+  window.vgSafe=function(){ VG.safe=!VG.safe; vgHuntView(VG.rows||[]); };
+  function vgTopLoad(){
+    var g=VG.grade, col='psa'+g+'_eur', ncol='psa'+g+'_n';
+    vgLoad(col+'=not.is.null&'+ncol+'=gte.2&order='+col+'.desc&limit=150').then(vgTopView).catch(vgErr);
+  }
+  function vgTopView(d){
+    var b=document.getElementById('vgBody'); if(!b) return;
+    var chip=function(k){ var on=VG.grade===k; return '<button class="tbtn" onclick="vgGrade(\''+k+'\')" style="font-size:12.5px;font-weight:800;'+(on?'background:var(--ink);color:var(--bg);border-color:var(--ink)':'')+'">PSA '+(k==='8'?'8':k)+'</button>'; };
+    var h='<div style="font-size:12.5px;margin:0 0 6px;line-height:1.4"><b>Les cartes anciennes qui valent le plus en gradé</b> (au moins 2 ventes). En PSA 8, la valeur affichée peut inclure des notes inférieures quand il n’y a pas de vente PSA 8 exacte.</div>'+
+      '<div style="display:flex;gap:6px;margin-bottom:10px">'+chip('10')+chip('9')+chip('8')+'</div>';
+    h+=d.length?d.map(function(r,i){ return vgRow(r,i); }).join(''):'<div class="empty">Aucune carte.</div>';
+    b.innerHTML=h;
+  }
+  window.vgGrade=function(k){ VG.grade=k; var b=document.getElementById('vgBody'); if(b) b.innerHTML='<div class="loading">…</div>'; vgTopLoad(); };
+  /* ouverture : fiche du catalogue (avec bloc « faut-il grader ? »), sinon fiche de la collection */
+  window.vgOpen=function(i){
+    var r=(VG.rows||[])[i]; if(!r) return;
+    if(r.cat_id){
+      vcFetch('app_vintage_catalog?id=eq.'+encodeURIComponent(r.cat_id)+'&select=id,display_number,set_number,name,rarity,card_type,image_url,thumb_url,owned,quantity,printing_id,psa_total,psa10_pop,collection_name,series_name,year_range,raw_count,raw_med5_eur,raw_last5,psa10_eur,psa10_count,psa9_eur,psa9_count,psa8below_eur,psa8below_count,price_fetched_at,raw_recent_count,raw_med12_eur')
+        .then(function(d){ if(!d.length) return; VC.cards=d; vcCard(0); }).catch(function(){});
+    } else if(r.printing_id){ narutoOpen(r.printing_id); }
+  };
+  /* bloc ajouté dans la fiche du catalogue */
+  window.vgFillCardBlock=function(catId){
+    var put=function(r){ var el=document.getElementById('vgCardBlock'); if(!el||!r) return; var v=VG_VERD[r.verdict]||VG_VERD.NO_DATA;
+      el.innerHTML='<div style="margin-top:14px;font-weight:900;font-size:14px">\u{1F3AF} Faut-il la grader ?</div>'+
+        '<div style="margin:6px 0;padding:7px 9px;border-radius:9px;background:'+v.bg+';color:'+v.c+';font-weight:800;font-size:12.5px">'+E(v.t)+'</div>'+
+        '<div style="display:flex;gap:5px">'+vgScen('Si PSA 8',r.psa8_eur,r.psa8_n,r.gain8_eur,r.psa8_exact)+vgScen('Si PSA 9',r.psa9_eur,r.psa9_n,r.gain9_eur)+vgScen('Si PSA 10',r.psa10_eur,r.psa10_n,r.gain10_eur)+'</div>'+
+        '<div style="font-size:10.5px;color:var(--muted);margin-top:4px">Gain net = valeur gradée − cote brute ('+vgEur(r.raw_eur)+') − frais PSA port compris (≈ '+vgEur(r.cost9!=null?r.cost9:r.cost8)+').'+(r.gem_rate_pct!=null?' '+r.gem_rate_pct+' % des exemplaires notés sont PSA 10.':'')+'</div>'; };
+    if(VG.byCat[catId]) return put(VG.byCat[catId]);
+    vcFetch('app_vintage_grading_mv?cat_id=eq.'+encodeURIComponent(catId)+'&select='+VG_COLS).then(function(d){ if(d[0]){ VG.byCat[catId]=d[0]; put(d[0]); } }).catch(function(){});
+  };
   function renderVintage(){
     var s=stage(); if(!s)return; s.className='';
     if(!VT.st) VT.st=vtLoad();
-    s.innerHTML='<div style="background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:11px 13px;margin-bottom:10px"><div style="font-weight:900;font-size:15px">\u{1F570}\uFE0F Cartes anciennes <span style="font-size:11px;color:var(--muted);font-weight:700">\u00B7 vintage &amp; promos hors TCG</span></div><div style="font-size:12px;color:var(--muted);margin-top:4px">Cote = médiane des dernières ventes réelles (eBay / Mercari), cartes non gradées. Touchez une carte pour sa fiche (prix, image, achats).</div>'+'<button class="tbtn" onclick="vcOpen()" style="margin-top:9px;font-size:13px;font-weight:800">\u{1F4DA} Catalogue complet des cartes anciennes &#8594;</button></div>'+
+    if(!VT.tab){ try{ VT.tab=localStorage.getItem('vt_tab')||'coll'; }catch(e){ VT.tab='coll'; } }
+    if(VT.tab!=='coll'){ vgRender(); return; }
+    s.innerHTML=vgHeader()+
       '<div style="display:flex;gap:8px;align-items:center;margin:0 0 10px">'+
         '<div class="search" style="flex:1"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" style="color:var(--muted);flex:none"><circle cx="11" cy="11" r="7"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>'+
         '<input id="vtQ" placeholder="Rechercher (nom, numéro, famille, rareté, vendeur…)" autocomplete="off" value="'+E(VT.st.q||'')+'" oninput="vtSearch(this.value)" style="flex:1;border:0;background:transparent;color:var(--ink);font-size:15px;outline:none;min-width:0"></div>'+
@@ -8234,9 +8350,11 @@ const Fake = (function(){
       '<div style="margin:6px 0 10px">'+(c.owned?'<span style="font:800 11px system-ui;padding:2px 8px;border-radius:6px;background:#dcfce7;color:#059669">✓ Dans ma collection ×'+(c.quantity||1)+'</span>':'<span style="font:800 11px system-ui;padding:2px 8px;border-radius:6px;background:var(--line);color:var(--muted)">Pas dans ma collection</span>')+'</div>'+
       rows.map(function(r){ return '<div style="display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-bottom:1px solid var(--line);font-size:13.5px"><span style="color:var(--muted)">'+E(r[0])+'</span><b style="text-align:right">'+E(String(r[1]))+'</b></div>'; }).join('')+
       vcPriceBlock(c)+
+      '<div id="vgCardBlock"></div>'+
       (c.printing_id?'<button class="tbtn" style="margin-top:12px;width:100%;justify-content:center;font-size:14px" onclick="vcClose();narutoOpen(\''+E(c.printing_id)+'\')">Ouvrir ma fiche (cote, achats)</button>':'')+
       '</div></div>';
     ov.classList.remove('hidden');
+    vgFillCardBlock(c.id);
   };
   window.vcClose=function(){ var ov=document.getElementById('vcOv'); if(ov) ov.classList.add('hidden'); };
   function renderNaruto(){
