@@ -1351,6 +1351,27 @@ body{-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
 <script>
 const SB="https://bvnjkiivuntbjbmltpkl.supabase.co";
 const ANON="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJ2bmpraWl2dW50YmpibWx0cGtsIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODE3MDk4NDgsImV4cCI6MjA5NzI4NTg0OH0.ob6BL-tW60qmn-oYJP1vJrrBTTBuM-iVyrQaK92b_Ao";
+/* b191 : session de connexion utilisée pour TOUS les appels Supabase (sécurisation) — si une session existe,
+   le jeton de connexion remplace la clé anonyme ; sinon rien ne change. */
+window.__AUTH={token:null};
+(function(){ var res; window.__AUTH.ready=new Promise(function(r){res=r;}); window.__AUTH.resolve=function(){ try{res();}catch(e){} }; setTimeout(window.__AUTH.resolve,5000);
+  var of=window.fetch.bind(window), AB='Bearer '+ANON;
+  window.fetch=async function(input,init){
+    try{
+      var url=(typeof input==='string')?input:((input&&input.url)||'');
+      if(url.indexOf(SB)===0 && url.indexOf('/auth/v1/')<0){
+        await window.__AUTH.ready; var t=window.__AUTH.token;
+        if(t){
+          if(init&&init.headers){ var h=init.headers;
+            if(typeof Headers!=='undefined' && h instanceof Headers){ if((h.get('Authorization')||'')===AB) h.set('Authorization','Bearer '+t); }
+            else if(h.Authorization===AB||h.authorization===AB){ var nh=Object.assign({},h); delete nh.authorization; nh.Authorization='Bearer '+t; init=Object.assign({},init,{headers:nh}); }
+          } else if(!init||!init.headers){ init=Object.assign({},init||{},{headers:{apikey:ANON,Authorization:'Bearer '+t}}); }
+        }
+      }
+    }catch(e){}
+    return of(input,init);
+  };
+})();
 
 const TYPE_LABELS={normal:"Normal",alternate_art:"Alt Art",sp:"SP",manga:"Manga",full_art:"Full Art",jolly_roger_foil:"Jolly Roger",textured_foil:"Textured",promo:"Promo",tournament:"Tournoi"};
 const FLAG={JP:"🇯🇵",EN:"🇺🇸",FR:"🇫🇷",CN:"🇨🇳"};
@@ -4765,7 +4786,7 @@ async function homeBriefing(){
   }catch(e){ box.innerHTML='<div class="txt" style="color:var(--muted);font-size:13px">Erreur, réessaie.</div><button class="hbriefbtn" onclick="homeBriefing()">Réessayer</button>'; }
 }
 document.getElementById('modeSeg').addEventListener('click',e=>{const b=e.target.closest('button'); if(b) setMode(b.dataset.m);});
-const APP_VERSION='b190';
+const APP_VERSION='b191';
 { const nv=document.getElementById('navVersion'); if(nv) nv.textContent=APP_VERSION; }
 /* b165 : région (#mktSeg) déplacée dans le tiroir, boutons câblés en onclick inline (setMarket) — plus de délégation ici */
 const CATARRS=["catColors","catCats","catRarities","catTreats","catProvs","catEvents","catTiers","catRegions","catFinish","catSets"];
@@ -9359,20 +9380,22 @@ const Fake = (function(){
     return fetch(SBc+'/auth/v1/token?grant_type=password',{method:'POST',headers:{apikey:ANONc,'Content-Type':'application/json'},body:JSON.stringify({email:email,password:pw})})
       .then(function(r){return r.json();}).then(function(j){
         if(!j.access_token) throw new Error(j.error_description||j.msg||j.error||'Identifiants invalides');
-        ADMIN_TOKEN=j.access_token; ADMIN_REFRESH=j.refresh_token||null; ADMIN_EMAIL=email;
+        ADMIN_TOKEN=j.access_token; ADMIN_REFRESH=j.refresh_token||null; ADMIN_EMAIL=email; window.__AUTH.token=ADMIN_TOKEN; window.__AUTH.resolve();
         try{ localStorage.setItem('bounty_admin_rt', ADMIN_REFRESH||''); }catch(e){}
         return checkAdmin();
       });
   }
-  function adminLogout(){ ADMIN_TOKEN=null; ADMIN_REFRESH=null; ADMIN_EMAIL=null; CAN_WRITE=false; AUTH_STATE='anon'; try{localStorage.removeItem('bounty_admin_rt');}catch(e){} updateAuthUI(); }
+  function adminLogout(){ window.__AUTH.token=null; ADMIN_TOKEN=null; ADMIN_REFRESH=null; ADMIN_EMAIL=null; CAN_WRITE=false; AUTH_STATE='anon'; try{localStorage.removeItem('bounty_admin_rt');}catch(e){} updateAuthUI(); }
+  setInterval(function(){ if(ADMIN_REFRESH) restoreSession(); }, 45*60*1000);
+  document.addEventListener('visibilitychange',function(){ if(document.visibilityState==='visible' && ADMIN_REFRESH && window.__AUTH && window.__AUTH.lastRefresh && Date.now()-window.__AUTH.lastRefresh>40*60*1000) restoreSession(); });
   function restoreSession(){
     var rt=null; try{ rt=localStorage.getItem('bounty_admin_rt'); }catch(e){}
-    if(!rt){ updateAuthUI(); return; }
+    if(!rt){ updateAuthUI(); window.__AUTH.resolve(); return; }
     fetch(SBc+'/auth/v1/token?grant_type=refresh_token',{method:'POST',headers:{apikey:ANONc,'Content-Type':'application/json'},body:JSON.stringify({refresh_token:rt})})
       .then(function(r){return r.json();}).then(function(j){
-        if(j.access_token){ ADMIN_TOKEN=j.access_token; ADMIN_REFRESH=j.refresh_token||rt; try{localStorage.setItem('bounty_admin_rt',ADMIN_REFRESH);}catch(e){} checkAdmin(); }
-        else { adminLogout(); }
-      }).catch(function(){ updateAuthUI(); });
+        if(j.access_token){ ADMIN_TOKEN=j.access_token; ADMIN_REFRESH=j.refresh_token||rt; window.__AUTH.token=ADMIN_TOKEN; window.__AUTH.lastRefresh=Date.now(); window.__AUTH.resolve(); try{localStorage.setItem('bounty_admin_rt',ADMIN_REFRESH);}catch(e){} checkAdmin(); }
+        else { adminLogout(); window.__AUTH.resolve(); }
+      }).catch(function(){ updateAuthUI(); window.__AUTH.resolve(); });
   }
   /* Widget de connexion admin flottant (discret, n'altère aucune mise en page existante) */
   function buildAuthWidget(){
