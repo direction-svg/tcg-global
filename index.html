@@ -4790,7 +4790,7 @@ async function homeBriefing(){
   }catch(e){ box.innerHTML='<div class="txt" style="color:var(--muted);font-size:13px">Erreur, réessaie.</div><button class="hbriefbtn" onclick="homeBriefing()">Réessayer</button>'; }
 }
 document.getElementById('modeSeg').addEventListener('click',e=>{const b=e.target.closest('button'); if(b) setMode(b.dataset.m);});
-const APP_VERSION='b192';
+const APP_VERSION='b193';
 { const nv=document.getElementById('navVersion'); if(nv) nv.textContent=APP_VERSION; }
 /* b165 : région (#mktSeg) déplacée dans le tiroir, boutons câblés en onclick inline (setMarket) — plus de délégation ici */
 const CATARRS=["catColors","catCats","catRarities","catTreats","catProvs","catEvents","catTiers","catRegions","catFinish","catSets"];
@@ -7883,7 +7883,7 @@ const Fake = (function(){
     return '<div onclick="narutoOpen(\''+E(c.printing_id)+'\')" style="background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden;display:flex;flex-direction:column;cursor:pointer" onmouseover="this.style.borderColor=\'var(--accent)\'" onmouseout="this.style.borderColor=\'var(--line)\'">'+
       thumb(narutoImg(c))+
       '<div style="padding:8px 9px 10px;display:flex;flex-direction:column;gap:3px;flex:1">'+
-        '<div style="font:700 11px/1 ui-monospace,monospace;color:var(--muted)">'+E(c.card_number||'')+(c.owned?' · <span style="color:#059669">possédée</span>':'')+'</div>'+
+        '<div style="font:700 11px/1 ui-monospace,monospace;color:var(--muted)">'+E(c.card_number||'')+(c.owned?' · <span style="color:#059669">possédée</span>':'')+'</div>'+(c.graded_label?'<div><span style="font:800 9.5px ui-monospace,monospace;padding:1px 6px;border-radius:5px;background:#ede9fe;color:#6d28d9">🏅 '+E(c.graded_label)+'</span></div>':'')+
         '<div style="font-weight:800;font-size:12.5px;line-height:1.2">'+E(c.name||'')+'</div>'+
         '<div style="font-size:10.5px;color:var(--muted)">'+E(c.variant_label||c.set_name||'')+'</div>'+
         '<div style="margin-top:auto;padding-top:6px">'+(c.price_eur!=null?('<span style="font:900 13px ui-monospace,monospace">'+eur(c.price_eur)+'</span>'):'<span style="font:800 10px ui-monospace,monospace;color:#d97706;border:1px solid #d97706;border-radius:5px;padding:1px 6px">À CHIFFRER</span>')+'</div>'+
@@ -8385,7 +8385,7 @@ const Fake = (function(){
   function renderNaruto(){
     var s=stage(); if(!s)return; s.className='';
     s.innerHTML='<div style="background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:11px 13px;margin-bottom:12px"><div style="font-weight:900;font-size:15px">🍥 Naruto Card Game <span style="font-size:11px;color:var(--muted);font-weight:700">· Bandai</span></div><div style="font-size:12px;color:var(--muted);margin-top:4px">Le jeu officiel Bandai démarre : seules les promos existent à date (sortie complète 2027). Touche une carte pour l\'ouvrir : cote, achats, saisie d\'achat — comme One Piece, mais compté à part.</div></div><div id="narutoList"><div class="loading" style="padding:20px;color:var(--muted)">…</div></div>';
-    q('app_games_catalog','select=card_number,name,image_url,language,variant,variant_label,rarity,set_code,set_name,game,printing_id,owned,price_eur,event_family,event_tier,event_circuit,treatment_family_v2,treatment_tags,provenance_family,distribution_region,printed_language&game=eq.NARUTO&order=variant_label').then(function(d){
+    q('app_games_catalog','select=card_number,name,image_url,language,variant,variant_label,rarity,set_code,set_name,game,printing_id,owned,price_eur,event_family,event_tier,event_circuit,treatment_family_v2,treatment_tags,provenance_family,distribution_region,printed_language,graded_label,cert_number,raw_price_eur&game=eq.NARUTO&order=variant_label').then(function(d){
       var t=document.getElementById('narutoList'); if(!t)return;
       NARUTO_CARDS={}; d.forEach(function(c){ if(!c.image_url&&NARUTO_IMG[c.printing_id]) c.image_url=NARUTO_IMG[c.printing_id]; NARUTO_CARDS[c.printing_id]=c; });
       if(!d.length){ t.innerHTML='<div style="padding:20px;text-align:center;color:var(--muted)">Aucune carte Naruto pour l\'instant.</div>'; return; }
@@ -8410,7 +8410,7 @@ const Fake = (function(){
     var px=(c.price_eur!=null)?Number(c.price_eur):null;
     var adapter={
       printing_id:c.printing_id, card_number:c.card_number, name:c.name,
-      image_url:narutoImg(c), is_graded:false, img_locked:true, img_verify:false,
+      image_url:narutoImg(c), is_graded:!!c.graded_label, img_locked:true, img_verify:false,
       variant:c.variant, variant_label:c.variant_label, rarity:c.rarity,
       set_code:c.set_code, set_name:c.set_name, language:c.language||'EN',
       category:null, origin:null, game:'NARUTO', owned:c.owned,
@@ -8423,7 +8423,7 @@ const Fake = (function(){
   window.narutoFicheCol=function(pid){
     var box=document.getElementById('cdNaruto'); if(!box) return;
     var c=NARUTO_CARDS[pid]||{};
-    var cote=(c.price_eur!=null)?('<span style="font:900 20px ui-monospace,monospace">'+eur(c.price_eur)+'</span> <span style="font-size:11px;color:var(--muted)">cote marché</span>'):'<span style="font:800 11px ui-monospace,monospace;color:#d97706;border:1px solid #d97706;border-radius:6px;padding:2px 8px">À CHIFFRER</span>';
+    var cote=(c.price_eur!=null)?('<span style="font:900 20px ui-monospace,monospace">'+eur(c.price_eur)+'</span> <span style="font-size:11px;color:var(--muted)">'+(c.graded_label?('cote '+E(c.graded_label)):'cote marché')+'</span>'+(c.graded_label?('<div style="margin-top:5px"><span style="font:800 11px ui-monospace,monospace;padding:2px 7px;border-radius:6px;background:#ede9fe;color:#6d28d9">🏅 '+E(c.graded_label)+'</span>'+(c.cert_number?' <span style="font-size:11px;color:var(--muted)">cert '+E(c.cert_number)+'</span>':'')+(c.raw_price_eur!=null?' <span style="font-size:11px;color:var(--muted)">· brute '+eur(Number(c.raw_price_eur))+'</span>':'')+'</div>'):'')):'<span style="font:800 11px ui-monospace,monospace;color:#d97706;border:1px solid #d97706;border-radius:6px;padding:2px 8px">À CHIFFRER</span>';
     box.innerHTML='<div style="margin:0 14px 8px">'+
       '<div style="margin:2px 0 10px">'+cote+'</div>'+
       '<div style="display:flex;gap:7px;flex-wrap:wrap;margin-bottom:12px">'+
