@@ -1,7 +1,9 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import postgres from "https://deno.land/x/postgresjs@v3.4.5/mod.js";
 
-const SYNC_SECRET = "sync-tcgglobal-8811";
+// Secret de synchro : vérifié contre le coffre (tcg_sync_secret) — 02/12/2026
+const __SB=Deno.env.get('SUPABASE_URL')!, __SR=Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
+async function syncOk(req:Request):Promise<boolean>{ const h=req.headers.get('x-sync-secret'); if(!h) return false; try{ const r=await fetch(__SB+'/rest/v1/rpc/tcg_check_sync_secret',{method:'POST',headers:{apikey:__SR,Authorization:'Bearer '+__SR,'Content-Type':'application/json'},body:JSON.stringify({p:h})}); return r.ok && (await r.json())===true; }catch(_){ return false; } }
 const DB_URL = Deno.env.get("SUPABASE_DB_URL")!;
 const BATCH = 30;
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
@@ -17,7 +19,7 @@ const GRADES = [
 ];
 
 Deno.serve(async (req: Request) => {
-  if (req.headers.get("x-sync-secret") !== SYNC_SECRET) return new Response("forbidden", { status: 403 });
+  if (!(await syncOk(req))) return new Response("forbidden", { status: 403 });
   const sql = postgres(DB_URL, { prepare: false });
   const report: any = { processed: 0, products: 0, jpCreated: 0, prices: 0, errors: 0 };
   try {

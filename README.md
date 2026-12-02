@@ -101,13 +101,13 @@ select vault.create_secret('LE_TOKEN', 'pricecharting_token');
 
 ## 4. Lancer les synchronisations
 
-Les fonctions sont protégées par l'en-tête `x-sync-secret: sync-tcgglobal-8811`.
+Les fonctions sont protégées par l'en-tête `x-sync-secret`, dont la valeur est rangée dans le coffre Supabase (secret `tcg_sync_secret`, depuis le 02/12/2026). Elle n'est jamais écrite dans le dépôt.
 
 **Catalogue + prix EN + images** (par pages de 100, `maxPages` ≤ 60) :
 
 ```bash
 curl -X POST "https://<ref>.functions.supabase.co/catalog-sync" \
-  -H "x-sync-secret: sync-tcgglobal-8811" \
+  -H "x-sync-secret: <valeur du coffre tcg_sync_secret>" \
   -H "Content-Type: application/json" \
   -d '{"type":"card","startPage":1,"maxPages":60}'
 # puis type:"sealed" pour les produits scellés
@@ -117,7 +117,7 @@ curl -X POST "https://<ref>.functions.supabase.co/catalog-sync" \
 
 ```bash
 curl -X POST "https://<ref>.functions.supabase.co/pricecharting-sync" \
-  -H "x-sync-secret: sync-tcgglobal-8811"
+  -H "x-sync-secret: <valeur du coffre tcg_sync_secret>"
 ```
 
 Un `pg_cron` rappelle `pricecharting-sync` en boucle jusqu'à `done=true`.
